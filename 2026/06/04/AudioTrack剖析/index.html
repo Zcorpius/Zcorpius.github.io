@@ -113,7 +113,7 @@
 <meta property="og:image" content="https://zcorpius.github.io/2026/06/04/AudioTrack%E5%89%96%E6%9E%90/ring-buffer.png">
 <meta property="og:image" content="https://zcorpius.github.io/2026/06/04/AudioTrack%E5%89%96%E6%9E%90/underrun-recovery.png">
 <meta property="article:published_time" content="2026-06-04T14:07:23.000Z">
-<meta property="article:modified_time" content="2026-10-28T09:02:21.429Z">
+<meta property="article:modified_time" content="2026-11-07T07:54:59.469Z">
 <meta property="article:author" content="Zcorpius">
 <meta property="article:tag" content="Audio">
 <meta name="twitter:card" content="summary">
@@ -1343,7 +1343,7 @@
 <p>“先 write 后 play” 和 “先 play 后 write” 都能正常出声：play 只负责把 Track 挂进轮询名单并唤醒线程，出声还需要数据水位达到启动阈值（见 4.6 与 6.6）。理解了 pull 模型与两条通道的分工，很多播放时序问题可以直接推理出来。</p>
 </div>
 <h2 id="5-2-play-：客户端的-start"><a href="#5-2-play-：客户端的-start" class="headerlink" title="5.2. play()：客户端的 start"></a>5.2. play()：客户端的 start</h2><p>Java 的 <code>play()</code> 做状态检查与延迟启动处理，再由 <code>startImpl()</code> 注册播放状态、处理路由监听并经 <code>native_start()</code> 进入 Native 的 <code>AudioTrack::start()</code>。两层请求同一播放动作，但返回语义不同：Java 方法返回 <code>void</code>，Native 方法返回 <code>status_t</code>。</p>
-<figure class="highlight java"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// frameworks/base/media/java/android/media/AudioTrack.java</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">public</span> <span class="keyword">void</span> <span class="title function_">play</span><span class="params">()</span></span><br><span class="line"><span class="keyword">throws</span> IllegalStateException {</span><br><span class="line">    <span class="keyword">if</span> (mState != STATE_INITIALIZED) {</span><br><span class="line">        <span class="keyword">throw</span> <span class="keyword">new</span> <span class="title class_">IllegalStateException</span>(<span class="string">"play() called on uninitialized AudioTrack."</span>);</span><br><span class="line">    }</span><br><span class="line">    <span class="keyword">final</span> <span class="type">int</span> <span class="variable">delay</span> <span class="operator">=</span> getStartDelayMs();</span><br><span class="line">    <span class="keyword">if</span> (delay == <span class="number">0</span>) {</span><br><span class="line">        startImpl();   <span class="comment">// 内部经 baseStart() 记录播放状态，再调用 native_start()</span></span><br><span class="line">    } <span class="keyword">else</span> {</span><br><span class="line">        ...            <span class="comment">// 支持多播放器对齐启动的延迟启动路径</span></span><br><span class="line">    }</span><br><span class="line">    ...</span><br><span class="line">}</span><br></pre></td></tr></tbody></table></figure>
+<figure class="highlight java"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// frameworks/base/media/java/android/media/AudioTrack.java</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">public</span> <span class="keyword">void</span> <span class="title function_">play</span><span class="params">()</span></span><br><span class="line">  <span class="keyword">throws</span> IllegalStateException {</span><br><span class="line">      <span class="keyword">if</span> (mState != STATE_INITIALIZED) {</span><br><span class="line">          <span class="keyword">throw</span> <span class="keyword">new</span> <span class="title class_">IllegalStateException</span>(<span class="string">"play() called on uninitialized AudioTrack."</span>);</span><br><span class="line">      }</span><br><span class="line">      <span class="keyword">final</span> <span class="type">int</span> <span class="variable">delay</span> <span class="operator">=</span> getStartDelayMs();</span><br><span class="line">      <span class="keyword">if</span> (delay == <span class="number">0</span>) {</span><br><span class="line">          startImpl();   <span class="comment">// 内部经 baseStart() 记录播放状态，再调用 native_start()</span></span><br><span class="line">      } <span class="keyword">else</span> {</span><br><span class="line">          ...            <span class="comment">// 支持多播放器对齐启动的延迟启动路径</span></span><br><span class="line">      }</span><br><span class="line">      ...</span><br><span class="line">}</span><br></pre></td></tr></tbody></table></figure>
 
 <p>JNI 的桥接没有将 Native <code>start()</code> 的返回状态映射回 Java。因而 Java <code>play()</code> 正常返回或 <code>getPlayState()</code> 为 PLAYING，不能独立证明服务端已经成功起播；延迟启动路径还可能尚未执行到 native。</p>
 <figure class="highlight cpp"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// frameworks/base/core/jni/android_media_AudioTrack.cpp</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="type">static</span> <span class="type">void</span> <span class="title">android_media_AudioTrack_start</span><span class="params">(JNIEnv *env, jobject thiz)</span></span></span><br><span class="line"><span class="function"></span>{</span><br><span class="line">    sp&lt;AudioTrack&gt; lpTrack = <span class="built_in">getAudioTrack</span>(env, thiz);</span><br><span class="line">    <span class="keyword">if</span> (lpTrack == <span class="literal">NULL</span>) {</span><br><span class="line">        <span class="built_in">jniThrowException</span>(env, <span class="string">"java/lang/IllegalStateException"</span>,</span><br><span class="line">                <span class="string">"Unable to retrieve AudioTrack pointer for start()"</span>);</span><br><span class="line">        <span class="keyword">return</span>;</span><br><span class="line">    }</span><br><span class="line">    lpTrack-&gt;<span class="built_in">start</span>(); <span class="comment">// 本分支未检查或向 Java 返回 status_t。</span></span><br><span class="line">}</span><br></pre></td></tr></tbody></table></figure>
@@ -2235,7 +2235,7 @@
               
                 <a href="/archives/%7C%7C%20archive">
               
-                  <span class="site-state-item-count">59</span>
+                  <span class="site-state-item-count">52</span>
                   <span class="site-state-item-name">日志</span>
                 </a>
               </div>
@@ -2246,7 +2246,7 @@
               
               <div class="site-state-item site-state-categories">
                 <a href="/categories/index.html">
-                  <span class="site-state-item-count">23</span>
+                  <span class="site-state-item-count">19</span>
                   <span class="site-state-item-name">分类</span>
                 </a>
               </div>
@@ -2257,7 +2257,7 @@
               
               <div class="site-state-item site-state-tags">
                 <a href="/tags/index.html">
-                  <span class="site-state-item-count">38</span>
+                  <span class="site-state-item-count">36</span>
                   <span class="site-state-item-name">标签</span>
                 </a>
               </div>
