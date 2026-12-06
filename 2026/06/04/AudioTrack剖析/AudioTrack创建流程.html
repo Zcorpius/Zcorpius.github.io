@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>AudioTrack 创建流程 · 图标卡版 Icon Card</title>
+<style>
+
+  /* ======================= 图标卡 Icon Card：页面外壳配色 ======================= */
+  :root{
+    --bg:#f6f7f9; --bg2:#eef0f4; --card:#ffffff; --ink:#111827; --ink2:#374151; --muted:#6b7280; --soft:#9aa3b2;
+    --line:#e3e6ec; --line2:#cfd4de; --accent:#2563eb; --accent-soft:#e8eefc; --accent-line:rgba(37,99,235,.25);
+    --seg:#eef0f4; --seg-shadow:0 1px 2px rgba(17,24,39,.08), 0 6px 14px -6px rgba(17,24,39,.2);
+    --shadow:0 1px 2px rgba(17,24,39,.05), 0 8px 20px -12px rgba(17,24,39,.18);
+    --shadow-lg:0 2px 4px rgba(17,24,39,.05), 0 24px 48px -24px rgba(17,24,39,.3);
+    --data:#0d9488; --control:#d97706; --link:#7c3aed; --infra:#5b6b82;
+    --glass:rgba(255,255,255,.9); --grid:rgba(17,24,39,.045); --ring:rgba(37,99,235,.45);
+    --btn-hi:#ffffff; --btn-lo:#f3f5f8; --card-lo:#fafbfc; --num-ink:#ffffff; --inset-hi:rgba(255,255,255,.8);
+    --diagram-bg:#f7f8fa;
+    color-scheme:light;
+  }
+  [data-theme="dark"]{
+    --bg:#111317; --bg2:#0d0f12; --card:#1c1f26; --ink:#f3f4f6; --ink2:#d1d5db; --muted:#8b94a4; --soft:#667084;
+    --line:#2b303a; --line2:#3a404c; --accent:#60a5fa; --accent-soft:#1a2740; --accent-line:rgba(96,165,250,.35);
+    --seg:#242832; --seg-shadow:0 1px 2px rgba(0,0,0,.5), 0 6px 14px -6px rgba(0,0,0,.6);
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 24px -14px rgba(0,0,0,.7);
+    --shadow-lg:0 2px 6px rgba(0,0,0,.45), 0 30px 60px -28px rgba(0,0,0,.9);
+    --glass:rgba(28,31,38,.9); --grid:rgba(255,255,255,.04); --ring:rgba(96,165,250,.5);
+    --btn-hi:#22262e; --btn-lo:#1c1f26; --card-lo:#1e2128; --num-ink:#0d1118; --inset-hi:rgba(255,255,255,.06);
+    --diagram-bg:#111317;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    color:var(--ink); background:var(--bg); line-height:1.55; -webkit-font-smoothing:antialiased;
+    transition:background .3s, color .3s;
+  }
+  /* backdrop: two very soft colour washes + a fading blueprint grid (pure CSS) */
+  body::before,body::after{content:''; position:fixed; inset:0; z-index:-1; pointer-events:none}
+  body::before{background:
+    radial-gradient(900px 520px at 8% -6%, rgba(37,99,235,.08), transparent 62%),
+    radial-gradient(800px 500px at 94% 2%, rgba(13,148,136,.07), transparent 62%);
+    transition:opacity .3s}
+  [data-theme="dark"] body::before{opacity:.4}
+  body::after{background-image:linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size:44px 44px;
+    -webkit-mask-image:radial-gradient(ellipse 90% 55% at 50% 0, #000 10%, transparent 78%);
+    mask-image:radial-gradient(ellipse 90% 55% at 50% 0, #000 10%, transparent 78%)}
+  .wrap{max-width:1500px; margin:0 auto; padding:34px 28px 72px; position:relative; transition:max-width .32s cubic-bezier(.22,1,.36,1)}
+  /* the page widens while the detail card is open so the diagram does not shrink on large screens */
+  .wrap.has{max-width:1960px}
+
+  /* header */
+  .top{display:flex; justify-content:space-between; align-items:flex-end; gap:24px; flex-wrap:wrap; margin-bottom:24px; padding-bottom:22px; position:relative}
+  .top::after{content:''; position:absolute; left:0; right:0; bottom:0; height:1px;
+    background:linear-gradient(90deg, var(--accent-line), var(--line) 35%, var(--line) 75%, transparent)}
+  .eyebrow{display:inline-flex; align-items:center; gap:9px; font-size:11.5px; font-weight:650; letter-spacing:.09em; text-transform:uppercase;
+    color:var(--accent); background:linear-gradient(135deg, var(--accent-soft), transparent 140%);
+    border:1px solid var(--accent-line); padding:5px 13px 5px 11px; border-radius:999px;
+    box-shadow:inset 0 1px 0 var(--inset-hi), 0 4px 12px -6px var(--accent-line)}
+  .eyebrow i{width:7px; height:7px; border-radius:50%; background:var(--accent); display:inline-block;
+    box-shadow:0 0 0 3px var(--accent-soft), 0 0 10px var(--accent); animation:pulseDot 2.8s ease-in-out infinite}
+  @keyframes pulseDot{0%,100%{transform:scale(1); opacity:1} 50%{transform:scale(1.18); opacity:.72}}
+  h1{font-size:34px; line-height:1.15; margin:13px 0 9px; letter-spacing:-.025em; font-weight:800;
+    background:linear-gradient(135deg, var(--ink) 0%, var(--ink) 55%, var(--accent) 130%);
+    -webkit-background-clip:text; background-clip:text; color:transparent}
+  h1 .hl{color:var(--accent); background:linear-gradient(100deg, var(--accent), var(--data)); -webkit-background-clip:text; background-clip:text}
+  .sub{color:var(--muted); font-size:14.5px; margin:0; max-width:820px; line-height:1.65}
+  .actions{display:flex; gap:9px; flex-wrap:wrap; align-items:center}
+  .btn{font:inherit; font-size:13px; font-weight:600; color:var(--ink2);
+    background:linear-gradient(180deg, var(--btn-hi), var(--btn-lo));
+    border:1px solid var(--line); padding:8px 15px; border-radius:11px; cursor:pointer;
+    box-shadow:inset 0 1px 0 var(--inset-hi), 0 1px 2px rgba(0,0,0,.05), 0 6px 14px -8px rgba(21,27,38,.25);
+    transition:transform .16s cubic-bezier(.22,1,.36,1), border-color .16s, box-shadow .16s, color .16s}
+  .btn:hover{color:var(--ink); border-color:var(--line2); transform:translateY(-1.5px);
+    box-shadow:inset 0 1px 0 var(--inset-hi), 0 4px 10px -4px rgba(21,27,38,.2), 0 10px 20px -10px var(--accent-line)}
+  .btn:active{transform:translateY(0) scale(.985)}
+  .btn:focus-visible{outline:none; box-shadow:0 0 0 3px var(--ring)}
+  .btn svg{width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+  .ico-theme{display:inline-block; width:14px; height:14px; flex:none; border-radius:50%; border:1.6px solid currentColor;
+    background:linear-gradient(90deg, currentColor 50%, transparent 50%); transition:transform .5s cubic-bezier(.3,1.4,.4,1)}
+  [data-theme="dark"] .ico-theme{transform:rotate(180deg)}
+  .wave{display:inline-flex; align-items:flex-end; gap:3px; height:18px; margin-left:10px; vertical-align:middle; opacity:.85}
+  .wave span{width:3px; border-radius:99px; background:linear-gradient(180deg, var(--data), var(--accent)); display:block; animation:eq 2.1s ease-in-out infinite}
+  .wave span:nth-child(1){height:7px; animation-delay:0s}
+  .wave span:nth-child(2){height:15px; animation-delay:.18s}
+  .wave span:nth-child(3){height:10px; animation-delay:.36s}
+  .wave span:nth-child(4){height:18px; animation-delay:.54s}
+  .wave span:nth-child(5){height:8px; animation-delay:.72s}
+  @keyframes eq{0%,100%{transform:scaleY(.55)} 50%{transform:scaleY(1)}}
+  .vbadge{display:inline-flex; align-items:center; gap:7px; margin:-3px 0 10px; font:600 11px ui-monospace,"SF Mono",Menlo,Consolas,monospace; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--accent); border:1px solid var(--accent-line); border-radius:999px; padding:3px 10px; background:var(--accent-soft)}
+  .vbadge::before{content:''; width:6px; height:6px; border-radius:50%; background:var(--accent)}
+
+  /* diagram card: toolbar on top, then [scrollable diagram | detail card] */
+  .card{position:relative; background:var(--card); border:1px solid var(--line); border-radius:20px;
+    box-shadow:inset 0 1px 0 var(--inset-hi), var(--shadow-lg); overflow:clip}
+  .toolbar{position:sticky; top:0; z-index:6; display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:12px 18px; border-bottom:1px solid var(--line);
+    background:var(--glass); backdrop-filter:blur(14px) saturate(1.2); -webkit-backdrop-filter:blur(14px) saturate(1.2)}
+  .toolbar .spacer{flex:1}
+  .seg{position:relative; display:inline-flex; background:var(--seg); border:1px solid var(--line);
+    border-radius:11px; padding:3px; box-shadow:inset 0 1px 2px rgba(0,0,0,.06)}
+  .seg .pill{position:absolute; top:3px; bottom:3px; left:0; border-radius:8px; background:var(--card);
+    border:1px solid var(--line); box-shadow:var(--seg-shadow); pointer-events:none;
+    transition:transform .26s cubic-bezier(.22,1,.36,1), width .26s cubic-bezier(.22,1,.36,1), opacity .2s}
+  .seg button{position:relative; z-index:1; border:0; background:transparent; padding:6px 13px; border-radius:8px;
+    font:inherit; font-size:13px; font-weight:550; color:var(--muted); cursor:pointer; transition:color .18s}
+  .seg button:hover{color:var(--ink)}
+  .seg button.on{color:var(--ink); font-weight:650}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted);
+    padding:4px 12px; border-radius:999px; background:var(--seg); border:1px solid var(--line)}
+  .legend span{display:inline-flex; align-items:center; gap:7px}
+  .legend i{position:relative; width:18px; height:2.5px; border-radius:99px; display:inline-block; background:currentColor;
+    box-shadow:0 0 6px color-mix(in srgb, currentColor 55%, transparent)}
+  .legend i.dash{background:repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 8px); box-shadow:none}
+  .legend i::after{content:''; position:absolute; right:-1px; top:50%; width:5px; height:5px; border-radius:50%;
+    background:inherit; transform:translateY(-50%)}
+  .zoom{display:inline-flex; gap:4px; align-items:center}
+  .zoom .btn{padding:5px 10px; border-radius:9px; font-size:12.5px; min-width:34px; text-align:center}
+  .body{display:grid; grid-template-columns:minmax(0,1fr); transition:grid-template-columns .32s cubic-bezier(.22,1,.36,1)}
+  .body.has{grid-template-columns:minmax(0,1fr)}
+  .diagram{position:relative; overflow:auto; padding:12px 8px 6px; background:var(--diagram-bg); min-width:0}
+  #arch{display:block; width:100%; height:auto; user-select:none}
+  #arch .node{cursor:pointer; transition:opacity .28s ease}
+  #arch .node .box{transition:stroke .2s ease, stroke-width .2s ease}
+  #arch .node:hover .card-bg, #arch .node.sel .card-bg{filter:url(#nshadow-hover)}
+  #arch .node:hover .box{stroke:var(--ac); stroke-width:1.8; filter:none}
+  #arch .node.sel .box{stroke:var(--ac); stroke-width:2.4; filter:none}
+  /* arrowheads live in their own layer above the nodes (see render); .hot is the shared hover state of a wire and its heads */
+  #arch .edge, #arch .edge-heads{cursor:pointer; transition:opacity .28s ease}
+  #arch .edge .wire{transition:stroke-width .18s ease}
+  #arch .edge .wire-glow{opacity:0; transition:opacity .22s ease; pointer-events:none}
+  #arch .edge:hover .wire, #arch .edge.hot .wire{stroke-width:3.2}
+  #arch .edge:hover .wire-glow, #arch .edge.hot .wire-glow{opacity:.38}
+  #arch .edge .wire-flow{stroke-dasharray:6 18; stroke-linecap:round; opacity:.62; pointer-events:none; animation:flowDash 2.2s linear infinite}
+  @keyframes flowDash{from{stroke-dashoffset:24} to{stroke-dashoffset:0}}
+  #arch .edge .pill-box{transition:stroke .18s ease, stroke-width .18s ease}
+  #arch .edge:hover .pill-box, #arch .edge.hot .pill-box{stroke-width:1.5}
+  #arch .edge-heads .head{transition:transform .18s ease; transform-box:fill-box; transform-origin:center}
+  #arch .edge-heads:hover .head, #arch .edge-heads.hot .head{transform:scale(1.18)}
+  #arch .fade{transition:opacity .28s ease}
+
+  /* detail card. Narrow screens: a sheet docked at the bottom (see keepAnchor, which scrolls the clicked card above it).
+     Wide screens (>=1440px): a sticky column beside the diagram, so it stays in view on this tall flow. */
+  .panel{position:fixed; --sheet:min(820px, calc(100vw - 20px)); left:calc(50% - var(--sheet) / 2); right:auto; bottom:10px; width:var(--sheet); margin:0; max-height:60vh; overflow:auto;
+    background:var(--glass); backdrop-filter:blur(18px) saturate(1.35); -webkit-backdrop-filter:blur(18px) saturate(1.35);
+    border:1px solid var(--line2); border-radius:18px;
+    box-shadow:inset 0 1px 0 var(--inset-hi), 0 24px 60px -20px rgba(10,16,30,.42);
+    padding:20px 20px 18px; display:none; z-index:30}
+  .panel.show{display:block; animation:panelIn .22s cubic-bezier(.22,1,.36,1)}
+  @keyframes panelIn{from{opacity:0; transform:translateX(12px) scale(.985)} to{opacity:1; transform:none}}
+  .panel .close{position:absolute; right:12px; top:12px; border:1px solid transparent; background:transparent; color:var(--soft);
+    width:28px; height:28px; display:grid; place-items:center; font-size:18px; line-height:1; cursor:pointer; border-radius:9px; transition:all .15s}
+  .panel .close:hover{color:var(--ink); background:var(--seg); border-color:var(--line)}
+  .p-eyebrow{display:inline-flex; align-items:center; gap:7px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--muted); background:var(--seg); padding:3px 10px 3px 8px; border-radius:999px; border:1px solid var(--line)}
+  .p-eyebrow i{width:8px; height:8px; border-radius:3px; display:inline-block}
+  .panel h3{margin:10px 40px 3px 0; font-size:19px; letter-spacing:-.015em; font-weight:750}
+  .p-en{font:12px ui-monospace,"SF Mono",Menlo,Consolas,monospace; color:var(--muted); word-break:break-all}
+  .p-sec{margin-top:15px; padding-top:12px; border-top:1px dashed var(--line)}
+  .p-sec h4{margin:0 0 7px; font-size:11.5px; font-weight:700; letter-spacing:.06em; color:var(--soft); text-transform:uppercase}
+  .p-sec ul{margin:0; padding-left:17px; font-size:13px; color:var(--ink2); line-height:1.58}
+  .p-sec li{margin:4px 0}
+  .p-sec li::marker{color:var(--accent)}
+  .p-sec code{font:11.5px ui-monospace,"SF Mono",Menlo,Consolas,monospace; background:var(--seg); border:1px solid var(--line);
+    padding:1.5px 6px; border-radius:6px; color:var(--ink2); overflow-wrap:anywhere}
+  .p-note{margin-top:14px; font-size:12.5px; color:var(--ink2);
+    background:var(--seg); background:color-mix(in srgb, var(--control) 10%, transparent);
+    border:1px solid var(--line); border-color:color-mix(in srgb, var(--control) 28%, transparent);
+    border-left:3px solid var(--control); border-radius:10px; padding:8px 11px}
+  .hint{display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--muted);
+    padding:10px 18px; border-top:1px solid var(--line); background:var(--seg)}
+  .hint::before{content:''; width:6px; height:6px; border-radius:50%; background:var(--accent); flex:none; opacity:.75}
+
+  ::selection{background:var(--accent-soft); color:var(--ink)}
+  :focus-visible{outline:2px solid var(--ring); outline-offset:2px}
+  *{scrollbar-width:thin; scrollbar-color:var(--line2) transparent}
+  ::-webkit-scrollbar{width:10px; height:10px}
+  ::-webkit-scrollbar-thumb{background:var(--line2); border-radius:99px; border:3px solid var(--card)}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  @media (min-width:1440px){
+    .body.has{grid-template-columns:minmax(0,1fr) 368px}
+    .panel{position:sticky; top:70px; right:auto; bottom:auto; left:auto; width:auto; align-self:start; margin:12px 12px 12px 0; max-height:calc(100vh - 82px); z-index:5}
+  }
+  @media (max-width:760px){
+    h1{font-size:26px} .wrap{padding:20px 14px 40px}
+  }
+  @media (prefers-reduced-motion:reduce){ *{animation:none!important; transition-duration:.01ms!important} }
+  @media print{ body::before,body::after,.toolbar,.actions,.panel,.hint,.wave{display:none!important} body{background:#fff}
+    .card{box-shadow:none} .body.has{grid-template-columns:minmax(0,1fr)} .wrap.has{max-width:1500px} }
+
+  /* embed mode：作为 iframe 嵌入博客正文时（URL 带 ?embed=1）隐藏页面大标题，
+     缩小页边距；图不随窄容器等比缩小（1360px 宽缩到 ~50% 后文字不可读），
+     保持原始尺寸改为在 .diagram 里横向滚动，仍可用上方缩放按钮 */
+  body.embed .top{display:none}
+  body.embed .wrap{padding:10px 10px 26px}
+  body.embed #arch{min-width:1360px}
+
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+
+  <header class="top">
+    <div>
+      <span class="eyebrow"><i></i>AudioTrack · AudioFlinger · 创建流程 · App ⇄ audioserver<span class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span></span>
+      <h1><span class="hl">AudioTrack</span> 创建流程</h1>
+      <div class="vbadge">图一 · 图标卡 Icon Card</div>
+      <p class="sub">App 进程里的 AudioTrack 如何与 audioserver 里的 AudioFlinger 建立联系：两段式构造 → createTrack 申请 → 控制通道（Binder）与数据通道（共享内存）→ play() 激活。点击卡片或连线，右侧展开这一步的链路细节与关键源码。</p>
+    </div>
+    <div class="actions">
+      <button class="btn" id="btnTheme" title="切换明暗主题"><i class="ico-theme"></i>明暗切换</button>
+      <button class="btn" id="btnSvg" title="导出矢量图"><svg viewBox="0 0 16 16"><path d="M8 2.5v7.8M4.8 7.3 8 10.5l3.2-3.2M2.8 13.3h10.4"/></svg>下载 SVG</button>
+      <button class="btn" id="btnPng" title="导出 2 倍分辨率位图"><svg viewBox="0 0 16 16"><path d="M8 2.5v7.8M4.8 7.3 8 10.5l3.2-3.2M2.8 13.3h10.4"/></svg>下载 PNG</button>
+    </div>
+  </header>
+
+  <div class="card" id="diagramCard">
+    <div class="toolbar">
+      <div class="seg" id="views">
+        <span class="pill" aria-hidden="true"></span>
+        <button data-view="all" class="on">全部</button>
+        <button data-view="control">Binder 控制</button>
+        <button data-view="data">共享内存</button>
+        <button data-view="local">进程内调用</button>
+      </div>
+      <div class="spacer"></div>
+      <div class="legend">
+        <span><i style="color:var(--control)"></i>Binder 控制</span>
+        <span><i style="color:var(--data)"></i>共享内存</span>
+        <span><i style="color:var(--link)"></i>进程内调用</span>
+        <span><i class="dash" style="color:var(--infra)"></i>返回值</span>
+      </div>
+      <div class="zoom">
+        <button class="btn" id="zOut" title="缩小">−</button>
+        <button class="btn" id="zReset" title="恢复 100%">100%</button>
+        <button class="btn" id="zIn" title="放大">+</button>
+      </div>
+    </div>
+    <div class="body" id="diagramBody">
+      <div class="diagram" id="diagramWrap">
+        <svg id="arch" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AudioTrack 创建流程图：App 进程与 audioserver 之间的 Binder 控制通道与共享内存数据通道"></svg>
+      </div>
+      <aside class="panel" id="panel" aria-live="polite">
+        <button class="close" id="panelClose" title="关闭">×</button>
+        <div class="p-eyebrow" id="pEyebrow"></div>
+        <h3 id="pTitle"></h3>
+        <div class="p-en" id="pEn"></div>
+        <div id="pBody"></div>
+      </aside>
+    </div>
+    <div class="hint">提示：点击卡片或连线，右侧展开这一步的链路细节与关键源码，并突出它与上下游的连线；上方按钮可只高亮一条通道。图按时间自上而下编号 01 → 15，横向是参与方。</div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* AudioTrack 创建流程 · 图标卡版
+   Content model and metrics follow 8775_audio_architecture_style_iconcard.md; lanes become phase bands, columns are participants. */
+const FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+const MONO = 'ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace';
+const NS = 'http://www.w3.org/2000/svg';
+
+/* ------------------------------ participants (columns) ------------------------------ */
+const CW = 212;
+const PART = {
+  java:{ x:100,  acc:'java', icon:'code',    title:'Java AudioTrack',   sub:'App 进程 · android.media',
+    detail:{ role:['App 进程里的 Java 层 API：校验参数、持有 native 指针、向 AudioService 登记播放器'], src:['frameworks/base/media/java/android/media/AudioTrack.java'] } },
+  jni:{  x:350,  acc:'jni',  icon:'braces',  title:'JNI',               sub:'App 进程 · 桥接层',
+    detail:{ role:['frameworks/base/core/jni 里的桥接层：转换枚举与参数、创建 native 对象、保存全局引用，并把 native 事件回调到 Java'],
+      src:['frameworks/base/core/jni/android_media_AudioTrack.cpp'] } },
+  nat:{  x:600,  acc:'nat',  icon:'music',   title:'native AudioTrack', sub:'App 进程 · libaudioclient',
+    detail:{ role:['libaudioclient 里的 native AudioTrack：真正和 AudioFlinger 打交道的客户端实现，负责 Binder 调用、共享内存映射与读写指针'],
+      src:['frameworks/av/media/libaudioclient/AudioTrack.cpp','frameworks/av/media/libaudioclient/AudioTrackShared.cpp'] } },
+  ipc:{  x:850,  acc:'ipc',  icon:'plug',    title:'Binder / 共享内存',  sub:'跨进程 · 两条通道',
+    detail:{ role:['两个进程之间的两条通道：控制走 Binder（IAudioFlinger / IAudioTrack），数据走共享内存（audio_track_cblk_t + PCM 环形缓冲区）'],
+      src:['frameworks/av/include/private/media/AudioTrackShared.h'] } },
+  af:{   x:1100, acc:'af',   icon:'server',  title:'AudioFlinger',      sub:'audioserver 进程',
+    detail:{ role:['audioserver 进程里的 AudioFlinger：为每个输出流维护一个 PlaybackThread，创建并调度 Track'],
+      src:['frameworks/av/services/audioflinger/AudioFlinger.cpp','frameworks/av/services/audioflinger/Threads.cpp','frameworks/av/services/audioflinger/Tracks.cpp'] } }
+};
+const GROUPS = [
+  { label:'APP 进程',           x0:100,  x1:812,  c:'java' },
+  { label:'IPC 通道',           x0:850,  x1:1062, c:'ipc'  },
+  { label:'AUDIOSERVER 进程',   x0:1100, x1:1312, c:'af'   }
+];
+
+/* ------------------------------ events (cards) ------------------------------ */
+const NODES = {
+  s01:{ part:'java', num:1, icon:'plus', title:'new AudioTrack', en:'AudioTrack.java',
+    lines:['校验参数与缓冲区大小', '调 native_setup()'],
+    detail:{ role:['Java 层构造函数：audioParamCheck / audioBuffSizeCheck 校验采样率、声道、格式与缓冲区大小',
+      '会话 ID 可传 AUDIO_SESSION_ALLOCATE，表示由 AudioFlinger 在创建时分配',
+      '把弱引用、AudioAttributes、采样率 / 声道 / 格式、缓冲区字节数、模式和 AttributionSource 交给 native_setup()'],
+      points:['此刻只是个 Java 对象，mState 还是 STATE_UNINITIALIZED',
+        'native_setup() 成功返回后才变成 STATE_INITIALIZED（静态模式为 STATE_NO_STATIC_DATA）',
+        'MODE_STREAM 与 MODE_STATIC 走同一条创建链路，区别只在缓冲区由谁提供'],
+      src:['frameworks/base/media/java/android/media/AudioTrack.java（构造函数）',
+        'frameworks/base/core/jni/android_media_AudioTrack.cpp（android_media_AudioTrack_setup）'] } },
+
+  s02:{ part:'jni', num:2, icon:'braces', title:'JNI 参数转换', en:'android_media_AudioTrack',
+    lines:['Java 常量 → native 常量', '算出帧数,备好回调资源'],
+    detail:{ role:['把 Java 的声道掩码、音频格式转成 native 枚举，读出 AudioAttributes 与 AttributionSource',
+      '流式模式下按「缓冲区字节数 ÷ 每帧字节数」算出 frameCount',
+      '创建 AudioTrackJniStorage：保存 Java 类的全局引用与 AudioTrack 弱引用，供 native 事件回调到 Java'],
+      points:['这里的 frameCount 只是请求值，服务端之后可能上调',
+        '回调资源在这一步就准备好了，所以 Java 创建的 Track 总带回调线程'],
+      src:['frameworks/base/core/jni/android_media_AudioTrack.cpp（android_media_AudioTrack_setup）'] } },
+
+  s03:{ part:'nat', num:3, icon:'box', title:'native 空壳对象', en:'new AudioTrack()',
+    lines:['只记下调用方身份', '没有 Binder,没有缓冲区'],
+    detail:{ role:['JNI 用 sp<AudioTrack>::make(attributionSource) 调用只有一个参数的构造函数',
+      '构造函数体只有一行：记下 mClientAttributionSource'],
+      points:['此时和 AudioFlinger 没有任何联系：没有 IAudioTrack，也没有共享内存',
+        '真正的初始化在随后的 set() 里完成，失败时返回错误码而不是抛异常'],
+      src:['frameworks/av/media/libaudioclient/AudioTrack.cpp（AudioTrack 构造函数）'] } },
+
+  s04:{ part:'nat', num:4, icon:'sliders', title:'set() 填充参数', en:'AudioTrack::set()',
+    lines:['填入采样率 · 格式 · 帧数', '定传输方式 · 建回调线程'],
+    detail:{ role:['把流类型、采样率、格式、声道、帧数、flags、会话 ID、音频属性写进成员变量',
+      '决定传输方式：有共享内存用 TRANSFER_SHARED，有回调用 TRANSFER_CALLBACK，否则 TRANSFER_SYNC',
+      '有回调时创建 AudioTrackThread（客户端回调线程）并让它运行起来，随后调用 createTrack_l()'],
+      points:['Java 的流式写入走 TRANSFER_SYNC：write() 由调用线程自己完成',
+        '回调线程创建时就是暂停状态，要到 start() 才恢复运行'],
+      src:['frameworks/av/media/libaudioclient/AudioTrack.cpp（set）'] } },
+
+  s05:{ part:'nat', num:5, icon:'send', title:'createTrack()', en:'createTrack_l()',
+    lines:['组装请求并发起 Binder', '最核心的一次跨进程调用'],
+    detail:{ role:['组装 CreateTrackInput：音频属性、采样率 / 格式 / 声道、请求帧数、flags、会话 ID、调用方身份，以及静态模式下的共享内存',
+      '调用 IAudioFlinger::createTrack()，同步等待 audioserver 返回'],
+      points:['FAST 等 flag 只是客户端的偏好，最终由服务端裁定',
+        '整个创建过程有多次 Binder 往返：这是第一次，也是最核心的一次'],
+      src:['frameworks/av/media/libaudioclient/AudioTrack.cpp（createTrack_l）'] } },
+
+  s06:{ part:'af', num:6, icon:'branch', title:'选择输出线程', en:'AudioFlinger::createTrack',
+    lines:['校验调用方身份与参数', '按音频属性选出输出线程'],
+    detail:{ role:['校验 AttributionSource，不允许冒充别的 uid / pid',
+      '会话 ID 是 AUDIO_SESSION_ALLOCATE 时在这里分配',
+      '调 AudioSystem::getOutputForAttr()：AudioPolicy 按音频属性选出输出设备和输出流，再用 outputId 找到对应的 PlaybackThread'],
+      points:['线程类型由输出流决定：MixerThread、DirectOutputThread、OffloadThread 等',
+        'AudioPolicyService 和 AudioFlinger 同在 audioserver 进程内，这一步是同进程的 Binder 调用'],
+      src:['frameworks/av/services/audioflinger/AudioFlinger.cpp（createTrack）'] } },
+
+  s07:{ part:'af', num:7, icon:'server', title:'创建服务端 Track', en:'Thread::createTrack_l()',
+    lines:['协商帧数与 flags', '分配控制块 + PCM 缓冲区', '建服务端代理与 IAudioTrack'],
+    detail:{ role:['按输出延迟和最小帧数上调 frameCount，裁定 FAST 等 flags',
+      'new Track：TrackBase 构造函数一次分配一块共享内存，前面是 audio_track_cblk_t 控制块，后面紧跟 PCM 环形缓冲区',
+      '创建 AudioTrackServerProxy，把 Track 加进线程的 mTracks，最后包成 TrackHandle（IAudioTrack）'],
+      points:['内存由服务端分配、客户端只负责映射，所以帧数以服务端为准',
+        '这里只创建、不启动：Track 还不在活跃列表里'],
+      src:['frameworks/av/services/audioflinger/Threads.cpp（createTrack_l）',
+        'frameworks/av/services/audioflinger/Tracks.cpp（TrackBase、Track 构造函数）'] } },
+
+  s08:{ part:'nat', num:8, icon:'undo', title:'收到句柄与结果', en:'CreateTrackResponse',
+    lines:['保存 IAudioTrack 与结果', '参数以服务端为准'],
+    detail:{ role:['createTrack 返回：IAudioTrack 句柄、outputId、portId、协商后的帧数、会话 ID、采样率、flags、流类型，以及输出线程的采样率 / 帧数 / 延迟',
+      '客户端用返回值覆盖自己的 frameCount、sessionId、sampleRate、flags 等'],
+      points:['帧数只会被上调，不会被下调；重建 Track 时请求帧数也不会缩水',
+        'outputId 为空或状态不是 OK，set() 直接失败并返回错误码'],
+      src:['frameworks/av/media/libaudioclient/AudioTrack.cpp（createTrack_l）'] } },
+
+  s09:{ part:'nat', num:9, icon:'swap', title:'数据通道', en:'getCblk() → mmap',
+    lines:['getCblk() 取回并映射', '缓冲区紧跟控制块', '建客户端代理,只动写指针'],
+    detail:{ role:['再经一次 Binder 调用 IAudioTrack::getCblk()，取回控制块所在的共享内存并映射到 App 进程',
+      'PCM 缓冲区地址 = 控制块地址 + sizeof(audio_track_cblk_t)；静态模式则直接用 App 传下来的那块内存',
+      '创建 AudioTrackClientProxy，把音量、发送电平、采样率、播放速率、通知帧数写进控制块'],
+      points:['到这一步数据通道就通了：之后 write() 直接往这块内存写，不再经 Binder'],
+      src:['frameworks/av/media/libaudioclient/AudioTrack.cpp（createTrack_l）'] } },
+
+  s10:{ part:'nat', num:10, icon:'link', title:'控制通道', en:'IAudioTrack · Binder',
+    lines:['保存 IAudioTrack 代理', '监听 audioserver 死亡'],
+    detail:{ role:['把返回的 IAudioTrack 存为 mAudioTrack：之后的 start / stop / pause / 音量都经它',
+      'attachAuxEffect()（Binder）把辅助效果 ID 同步给服务端',
+      '注册 DeathNotifier：audioserver 挂掉时把控制块标记为 CBLK_INVALID，并用 futex 唤醒等待中的线程'],
+      points:['控制通道就是 Binder 代理，每条控制指令都是一次跨进程调用',
+        'Track 失效后 PCM 流式 Track 会自动重建；offload / direct 不重建，返回 ERROR_DEAD_OBJECT'],
+      src:['frameworks/av/media/libaudioclient/AudioTrack.cpp（createTrack_l）',
+        'frameworks/av/media/libaudioclient/AudioTrackShared.cpp（ClientProxy::binderDied）'] } },
+
+  shm:{ part:'ipc', icon:'database', title:'共享内存块', en:'audio_track_cblk_t',
+    lines:['控制块在前,PCM 紧随其后', '两个进程各映射一份'],
+    detail:{ role:['audioserver 在创建 Track 时一次分配：sizeof(audio_track_cblk_t) + 缓冲区字节数',
+      '控制块里是 front / rear 位置、futex、flags、音量、采样率、通知帧数、时间戳队列',
+      'PCM 环形缓冲区紧跟在控制块后面'],
+      points:['客户端通过 getCblk() 拿到同一块内存的句柄，映射后直接读写',
+        '数据不经 Binder、不拷贝；两端各动各的指针，靠 futex 等待和唤醒'],
+      note:'数据通道的主体：写入时客户端只推进写指针，AudioFlinger 只推进读指针，两端靠 futex 协作（见图二 · Write 与消费模型）。',
+      src:['frameworks/av/include/private/media/AudioTrackShared.h（audio_track_cblk_t）',
+        'frameworks/av/services/audioflinger/Tracks.cpp（TrackBase 构造函数）'] } },
+
+  ia:{ part:'af', icon:'radio', title:'服务端 Binder 对象', en:'TrackHandle · IAudioTrack',
+    lines:['Track 的 Binder 外壳', '控制指令与 getCblk 入口'],
+    detail:{ role:['TrackHandle 是 BnAudioTrack：持有 Track 的强引用，把 Binder 调用转给 Track',
+      'getCblk() 把 Track 的共享内存以 SharedFileRegion 返回给客户端',
+      '析构时销毁 Track，由混音线程回收'],
+      points:['客户端的 IAudioTrack 代理对应的就是它；客户端持有代理，Track 就一直活着'],
+      src:['frameworks/av/services/audioflinger/Tracks.cpp（TrackHandle）'] } },
+
+  s11:{ part:'jni', num:11, icon:'check', title:'JNI 回填结果', en:'native_setup() 返回前',
+    lines:['回填会话 ID · 采样率', 'native 指针存入 Java 字段'],
+    detail:{ role:['把 getSessionId()、getSampleRate()、streamType() 写回 Java 对象',
+      'native AudioTrack 的 sp<> 存进 mNativeTrackInJavaObj，JNI 资源存进 mJniData'],
+      points:['之后 Java 调 play() / write() / stop()，JNI 都从这两个字段取回同一个 native 对象'],
+      src:['frameworks/base/core/jni/android_media_AudioTrack.cpp（android_media_AudioTrack_setup）'] } },
+
+  s12:{ part:'java', num:12, icon:'ok', title:'Java 对象就绪', en:'STATE_INITIALIZED',
+    lines:['状态置为 INITIALIZED', '向 AudioService 登记播放器'],
+    detail:{ role:['mState 置为 STATE_INITIALIZED（静态模式为 STATE_NO_STATIC_DATA）',
+      'baseRegisterPlayer() → AudioService.trackPlayer() 登记播放器，拿到的 playerIId 再同步给 native'],
+      points:['创建流程到此结束：两条通道都已就绪，但服务端还没 start',
+        'Track 不在活跃列表里，混音线程不会来读这块缓冲区'],
+      src:['frameworks/base/media/java/android/media/AudioTrack.java（构造函数）',
+        'frameworks/base/media/java/android/media/PlayerBase.java（baseRegisterPlayer）'] } },
+
+  s13:{ part:'java', num:13, icon:'play', title:'play()', en:'AudioTrack.play()',
+    lines:['通知 AudioService 状态', '调 native_start()'],
+    detail:{ role:['baseStart() 向 AudioService 上报播放器状态',
+      '随后调用 native_start()，进入 native AudioTrack::start()'],
+      points:['play() 只是激活轨道，本身不写数据',
+        '先 write() 再 play() 更稳：否则要靠启动重试次数撑着等数据'],
+      src:['frameworks/base/media/java/android/media/AudioTrack.java（play、startImpl）'] } },
+
+  s14:{ part:'nat', num:14, icon:'zap', title:'start()', en:'AudioTrack::start()',
+    lines:['客户端状态 → ACTIVE', '发起 IAudioTrack.start()'],
+    detail:{ role:['把客户端状态置为 STATE_ACTIVE，清掉控制块里的 CBLK_DISABLED',
+      '调用 IAudioTrack::start()（Binder）；audioserver 已死则走 restoreTrack_l() 重建',
+      '恢复客户端回调线程；没有回调线程时，把当前调用线程提到音频优先级'],
+      points:['被服务端因 underrun 禁用的 Track，在这里重新 start 就能回到活跃列表'],
+      src:['frameworks/av/media/libaudioclient/AudioTrack.cpp（start）'] } },
+
+  s15:{ part:'af', num:15, icon:'power', title:'激活服务端 Track', en:'Track::start()',
+    lines:['startOutput 通知策略', '加入活跃列表,等待填满', '广播唤醒 MixerThread'],
+    detail:{ role:['Track::start()：状态置 ACTIVE，调用 PlaybackThread::addTrack_l()，最后启动服务端代理',
+      'addTrack_l()：先 AudioSystem::startOutput(portId) 通知 AudioPolicy，被拒绝则 start 失败',
+      '流式 Track 置 FS_FILLING 并设启动重试次数，加入 mActiveTracks；onAddNewTrack_l() 广播唤醒休眠中的 MixerThread'],
+      points:['刚加入的流式 Track 要先攒到启动水位（默认整块缓冲区）才开始被消费',
+        '启动后约 1 秒（50 次重试）还没攒够，会被移出活跃列表并置 CBLK_DISABLED，等客户端下次写入时自动重启'],
+      src:['frameworks/av/services/audioflinger/Tracks.cpp（Track::start、isReady）',
+        'frameworks/av/services/audioflinger/Threads.cpp（addTrack_l、onAddNewTrack_l）'] } }
+};
+
+/* ------------------------------ phase bands ------------------------------ */
+const BANDS = [
+  { id:'b1', acc:'java', title:'App 创建对象',              sub:'Java 构造函数',                 rows:[['s01']] },
+  { id:'b2', acc:'jni',  title:'JNI 转换并创建空壳',        sub:'Java 对象 → native 对象',        rows:[['s02','s03']] },
+  { id:'b3', acc:'nat',  title:'set() 填充参数并申请',      sub:'客户端发起 createTrack',         rows:[['s04'],['s05']] },
+  { id:'b4', acc:'af',   title:'AudioFlinger 创建服务端 Track', sub:'选线程 · 建 Track · 分内存',  rows:[['s06'],['s07','s08']] },
+  { id:'b5', acc:'nat',  title:'客户端建立两条通道',        sub:'数据走共享内存 · 控制走 Binder',  rows:[['s09','shm'],['s10','ia']] },
+  { id:'b6', acc:'jni',  title:'交还给 Java',               sub:'回填结果 · 登记播放器',           rows:[['s12','s11']] },
+  { id:'b7', acc:'java', title:'激活轨道',                                                          rows:[['s13','s14','s15']] }
+];
+
+/* ------------------------------ palettes ------------------------------ */
+const hexRGB = c => [0, 2, 4].map(i => parseInt(c.slice(1 + i, 3 + i), 16));
+const mix = (a, b, t) => '#' + hexRGB(a).map((v, i) => Math.round(v + (hexRGB(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
+const rgba = (c, a) => 'rgba(' + hexRGB(c).join(',') + ',' + a + ')';
+const ACC  = { java:'#4f46e5', jni:'#db2777', nat:'#2563eb', ipc:'#7c3aed', af:'#059669' };
+const ACCD = { java:'#818cf8', jni:'#f472b6', nat:'#60a5fa', ipc:'#a78bfa', af:'#34d399' };
+const KIND  = { data:'#0d9488', control:'#d97706', link:'#7c3aed', infra:'#5b6b82' };
+const KINDD = { data:'#2dd4bf', control:'#fbbf24', link:'#a78bfa', infra:'#94a3b8' };
+const THEMES = {
+  light:{ edgeDim:.09, linkDim:.3, nodeDim:.3, ac:ACC, bg:'#f7f8fa', dots:'#c9ced6', laneFill:'#eef0f4', laneTitle:'#3f4858', laneSub:'#6b7484',
+    life:'#c9ced6', vm:'#7c3aed', realm:'#5b6b82', nodeFill:'#ffffff', nodeStroke:'#e3e6ec', shadowColor:'#0f172a', badgeInk:'#ffffff',
+    title:'#111827', en:'#7b8494', line:'#4b5563', bullet:a => rgba(ACC[a], .75), iconFill:a => rgba(ACC[a], .13),
+    edgeColor:k => KIND[k], edgeFlow:k => mix(KIND[k], '#ffffff', .55), labelFill:'#ffffff', labelSub:'#6b7280', labelPill:'#e3e6ec' },
+  dark:{ edgeDim:.10, linkDim:.32, nodeDim:.28, ac:ACCD, bg:'#111317', dots:'#2a2e36', laneFill:'#1a1d23', laneTitle:'#c9d1de', laneSub:'#8b94a4',
+    life:'#2a2e36', vm:'#a78bfa', realm:'#94a3b8', nodeFill:'#1c1f26', nodeStroke:'#2b303a', shadowColor:'#000000', badgeInk:'#0d1118',
+    title:'#f3f4f6', en:'#8b94a4', line:'#c3cad6', bullet:a => rgba(ACCD[a], .8), iconFill:a => rgba(ACCD[a], .16),
+    edgeColor:k => KINDD[k], edgeFlow:k => mix(KINDD[k], '#ffffff', .45), labelFill:'#1c1f26', labelSub:'#8b94a4', labelPill:'#2b303a' }
+};
+/* Lucide-style line icons (24x24 grid, ISC) */
+const ICON = {
+  code:'m16 18 6-6-6-6M8 6l-6 6 6 6',
+  braces:'M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1',
+  music:'M9 18V5l12-2v13M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  plug:'M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z',
+  server:'M4 2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM4 14h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM6 6h.01M6 18h.01',
+  plus:'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM12 8v8M8 12h8',
+  box:'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16ZM3.3 7l8.7 5 8.7-5M12 22V12',
+  sliders:'M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4',
+  send:'M7 7h10v10M7 17 17 7',
+  branch:'M6 3v12M18 9a9 9 0 0 1-9 9M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  undo:'M9 14 4 9l5-5M4 9h12a5 5 0 0 1 0 10h-3',
+  swap:'M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3',
+  link:'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
+  database:'M3 5a9 3 0 1 0 18 0a9 3 0 1 0-18 0M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0',
+  radio:'M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  check:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 12.5l2.5 2.5 4.5-5',
+  ok:'M21.8 10A10 10 0 1 1 17 3.34M9 11l3 3L22 4',
+  play:'M7 4v16l13-8Z',
+  zap:'M13 2 3 14h9l-1 8 10-12h-9l1-8Z',
+  power:'M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0'
+};
+
+/* ------------------------------ measurement ------------------------------ */
+const meas = document.createElement('canvas').getContext('2d');
+const tw = (s, f) => { meas.font = f; return meas.measureText(s).width; };
+function wrap(s, maxW, f) {
+  const out = []; let rest = s;
+  while (tw(rest, f) > maxW) {
+    let fit = 0;
+    for (let i = 1; i <= rest.length; i++) { if (tw(rest.slice(0, i), f) <= maxW) fit = i; else break; }
+    let br = -1;
+    for (let i = fit; i >= Math.max(1, Math.floor(fit * 0.5)); i--) {
+      const c = rest[i - 1];
+      if (c === ' ' || '·→；，、'.indexOf(c) >= 0 || rest[i] === '（') { br = i; break; }
+    }
+    if (br > 0) { out.push(rest.slice(0, br).trimEnd()); rest = rest.slice(br).trimStart(); }
+    else { out.push(rest.slice(0, Math.max(1, fit))); rest = rest.slice(Math.max(1, fit)); }
+  }
+  if (rest) out.push(rest);
+  return out;
+}
+const fT = '700 14.5px ' + FONT, fE = '11.5px ' + MONO, fL = '12.5px ' + FONT;
+/* largest font size no greater than `size` at which `s` fits in `maxW` (mono if asked) */
+function fit(s, maxW, size, weight, mono, min) {
+  let z = size;
+  while (z > min && tw(s, weight + ' ' + z + 'px ' + (mono ? MONO : FONT)) > maxW) z -= 0.25;
+  return z;
+}
+
+/* ------------------------------ layout ------------------------------ */
+const LX = 84, LR = 1336, VB = { w:1360, h:0 };
+const HEAD = { top:16, bottom:132, labelY:38, cardY:52, cardH:64 };   // participant strip above the first band
+const ROWGAP = 84, BANDGAP = 70, BADGE = 10;                          // step badge radius: keep titles clear of the corner
+const P = { padX:18, padR:18, indent:14, titleY:34, enY:60, headY:62, lineY:84, pitch:19, bottom:18, titleDX:38 };
+
+function layoutNode(n) {
+  const x0 = n.x + P.padX, x1 = n.x + n.w - P.padR;
+  n.lines = (n.lines0 || n.lines).flatMap(s => wrap(s, x1 - x0 - P.indent, fL).map((text, idx) => ({ text, bullet: idx === 0 })));
+  let bottom = 0;
+  if (n.lines.length) { n.yLines = P.lineY; bottom = P.lineY + (n.lines.length - 1) * P.pitch + 8; }
+  n.h = Math.max(bottom, P.headY) + P.bottom;
+  n.titleSize = fit(n.title, x1 - (x0 + P.titleDX) - 2 * BADGE - 4, 14.5, 700, false, 12.5);
+  n.enSize = fit(n.en, x1 - x0, 11.5, 400, true, 10);
+}
+function layout() {
+  let y = HEAD.bottom + 50;
+  BANDS.forEach(b => {
+    b.x = LX; b.w = LR - LX; b.y = y;
+    let ry = b.y + 50;                                    // 16px above + 34px title row
+    b.rowYs = [];
+    for (const row of b.rows) {
+      b.rowYs.push(ry);
+      let hmax = 0;
+      for (const id of row) { const n = NODES[id]; n.x = PART[n.part].x; n.w = CW; n.y = ry; layoutNode(n); hmax = Math.max(hmax, n.h); }
+      ry += hmax + ROWGAP;
+    }
+    b.h = ry - ROWGAP + 16 - b.y;
+    y = b.y + b.h + BANDGAP;
+  });
+  VB.h = y - BANDGAP + 16;
+}
+
+/* ------------------------------ edges ------------------------------ */
+let EDGES = [];
+function buildEdges() {
+  const N = NODES, R = n => n.x + n.w, L = n => n.x, T = n => n.y, B = n => n.y + n.h, CX = n => n.x + n.w / 2, CY = n => n.y + n.h / 2;
+  const vMid = (a, b) => (B(a) + T(b)) / 2;              // beside a vertical wire between two stacked cards
+  const gapMid = (a, b) => (a.y + a.h + b.y) / 2;        // between two bands
+  const low = a => a.y + a.h + 52;                       // low in the band gap, leaving room for a label above the wire
+  const hy = (a, b) => Math.min(CY(a), CY(b));           // horizontal wire between cards of different heights
+  const [b1, b2, b3, b4, b5, b6, b7] = BANDS;
+  /* Every label box sits beside a vertical wire or above a horizontal one, and clear of every other wire. */
+  EDGES = [
+    { id:'g1', kind:'link', tags:['local'], from:'s01', to:'s02',
+      pts:[[CX(N.s01), B(N.s01)], [CX(N.s01), low(b1)], [CX(N.s02), low(b1)], [CX(N.s02), T(N.s02)]],
+      lab:['native_setup()', '弱引用 · 参数 · 身份信息'], at:[(CX(N.s01) + CX(N.s02)) / 2, low(b1) - 32], anchor:'middle',
+      detail:'Java → JNI，普通 JNI 调用，不跨进程。native_setup() 收到：AudioTrack 的弱引用、AudioAttributes、采样率 / 声道 / 格式、缓冲区字节数、模式、会话 ID 和 AttributionSource。' },
+    { id:'g2', kind:'link', tags:['local'], from:'s02', to:'s03', pts:[[R(N.s02), hy(N.s02, N.s03)], [L(N.s03), hy(N.s02, N.s03)]],
+      detail:'JNI 调 sp<AudioTrack>::make(attributionSource)：只带调用方身份的构造函数，此时还没有任何与 AudioFlinger 的连接。' },
+    { id:'g3', kind:'link', tags:['local'], from:'s03', to:'s04', pts:[[CX(N.s03), B(N.s03)], [CX(N.s04), T(N.s04)]],
+      lab:['set(…)', '填充参数 → 申请 Track'], at:[CX(N.s03) + 26, gapMid(b2, b3) - 4],
+      detail:'JNI 调 lpTrack->set(...)：流类型、采样率、格式、声道掩码、frameCount、回调函数、会话 ID、传输方式、身份、音频属性。set() 是 native AudioTrack 真正的初始化入口。' },
+    { id:'g4', kind:'link', tags:['local'], from:'s04', to:'s05', pts:[[CX(N.s04), B(N.s04)], [CX(N.s05), T(N.s05)]],
+      lab:['createTrack_l()', '组装请求 · 发起申请'], at:[CX(N.s04) + 26, vMid(N.s04, N.s05) - 4],
+      detail:'set() 在持锁状态下调用 createTrack_l()；失败时把错误码记进 mStatus，最终由 native_setup() 返回给 Java。' },
+    { id:'g5', kind:'control', tags:['control'], from:'s05', to:'s06',
+      pts:[[R(N.s05), CY(N.s05)], [CX(N.s06), CY(N.s05)], [CX(N.s06), T(N.s06)]],
+      lab:['Binder · createTrack()', '属性 · 配置 · 帧数 · 会话 ID · 身份'], at:[(R(N.s05) + CX(N.s06)) / 2, CY(N.s05) - 32], anchor:'middle',
+      detail:'客户端进程 → audioserver 进程，同步 Binder 调用。请求体 CreateTrackInput：attr（音频属性）、config（采样率 / 格式 / 声道 / offload 信息）、clientInfo（AttributionSource、客户端线程号）、sharedBuffer、frameCount、notificationFrameCount、flags、selectedDeviceId、sessionId。这是创建过程中最核心的一次跨进程调用。' },
+    { id:'g6', kind:'link', tags:['local'], from:'s06', to:'s07', pts:[[CX(N.s06), B(N.s06)], [CX(N.s07), T(N.s07)]],
+      lab:['thread->createTrack_l()'], at:[CX(N.s06) - 18, vMid(N.s06, N.s07) - 4], anchor:'end',
+      detail:'AudioFlinger::createTrack() 用 outputId 找到 PlaybackThread，调用 thread->createTrack_l()：协商帧数与 flags → new Track → mTracks.add(track) → 包成 TrackHandle。' },
+    { id:'g7', kind:'data', tags:['data'], from:'s07', to:'shm',
+      pts:[[N.s07.x + 50, B(N.s07)], [N.s07.x + 50, low(b4)], [CX(N.shm), low(b4)], [CX(N.shm), T(N.shm)]],
+      lab:['构造时分配'], at:[(N.s07.x + 50 + CX(N.shm)) / 2, low(b4) - 16], anchor:'middle',
+      detail:'TrackBase 构造函数向 client->allocator() 申请 sizeof(audio_track_cblk_t) + 缓冲区字节数，一次分配；mBuffer = (char*)mCblk + sizeof(audio_track_cblk_t)。这块内存由 audioserver 创建，但两个进程都能映射。' },
+    { id:'g8', kind:'infra', tags:['control'], from:'s07', to:'s08', pts:[[L(N.s07), hy(N.s07, N.s08)], [R(N.s08), hy(N.s07, N.s08)]],
+      lab:['返回 CreateTrackResponse', 'IAudioTrack · 帧数 · 会话 ID · flags'], at:[(R(N.s08) + L(N.s07)) / 2, hy(N.s07, N.s08) - 32], anchor:'middle',
+      detail:'audioserver → 客户端进程，createTrack 的 Binder 应答：IAudioTrack（TrackHandle 的代理）、outputId、portId、协商后的 frameCount / notificationFrameCount / sampleRate / flags / streamType / sessionId，以及输出线程的 afFrameCount / afSampleRate / afLatency。客户端用返回值覆盖本地参数。' },
+    { id:'g9', kind:'link', tags:['local'], from:'s08', to:'s09', pts:[[CX(N.s08), B(N.s08)], [CX(N.s09), T(N.s09)]],
+      lab:['接着取数据通道', 'getCblk() → 映射'], at:[CX(N.s08) + 26, gapMid(b4, b5) - 4],
+      detail:'createTrack_l() 拿到应答后继续：先取共享内存、建客户端代理，再保存 IAudioTrack、挂辅助效果、注册死亡通知。' },
+    { id:'g10', kind:'data', tags:['data'], from:'shm', to:'s09', pts:[[L(N.shm), hy(N.shm, N.s09)], [R(N.s09), hy(N.shm, N.s09)]],
+      detail:'数据通道。客户端经 Binder 调 IAudioTrack::getCblk()，TrackHandle 返回 SharedFileRegion（fd + 偏移 + 大小）；客户端映射到本进程，缓冲区紧跟在控制块后面。之后 PCM 直接写进这块内存。' },
+    { id:'g11', kind:'control', tags:['control'], from:'s10', to:'ia', both:true, pts:[[R(N.s10), CY(N.s10)], [L(N.ia), CY(N.ia)]],
+      lab:['Binder 控制通道', 'start · stop · pause · 音量 · getCblk'], at:[(R(N.s10) + L(N.ia)) / 2, CY(N.s10) - 32], anchor:'middle',
+      detail:'控制通道。客户端持有 IAudioTrack 代理，服务端是 TrackHandle。之后的 start / stop / pause / flush / 音量 / getCblk / getTimestamp 都是经它的一次 Binder 调用。' },
+    { id:'g12', kind:'link', tags:['local'], from:'s09', to:'s10', pts:[[CX(N.s09), B(N.s09)], [CX(N.s10), T(N.s10)]],
+      lab:['再建控制通道'], at:[CX(N.s09) + 26, vMid(N.s09, N.s10) - 4],
+      detail:'数据通道就绪后建立控制通道：保存 IAudioTrack → attachAuxEffect() → linkToDeath()。' },
+    { id:'g13', kind:'link', tags:['local'], from:'s10', to:'s11', pts:[[L(N.s10), CY(N.s10)], [CX(N.s11), CY(N.s10)], [CX(N.s11), T(N.s11)]],
+      lab:['set() 返回'], at:[(L(N.s10) + CX(N.s11)) / 2, CY(N.s10) - 16], anchor:'middle',
+      detail:'set() 返回 NO_ERROR；JNI 把会话 ID、采样率、流类型写回 Java 对象，并保存 native 指针。' },
+    { id:'g14', kind:'link', tags:['local'], from:'s11', to:'s12', pts:[[L(N.s11), hy(N.s11, N.s12)], [R(N.s12), hy(N.s11, N.s12)]],
+      detail:'native_setup() 返回 SUCCESS；Java 对象置 STATE_INITIALIZED，并向 AudioService 登记播放器。' },
+    { id:'g15', kind:'link', tags:['local'], from:'s12', to:'s13', pts:[[CX(N.s12), B(N.s12)], [CX(N.s13), T(N.s13)]],
+      lab:['App 调用 play()'], at:[CX(N.s12) + 26, gapMid(b6, b7) - 4],
+      detail:'App 拿到处于 STATE_INITIALIZED 的对象后调用 play()。' },
+    { id:'g16', kind:'link', tags:['local'], from:'s13', to:'s14', pts:[[R(N.s13), hy(N.s13, N.s14)], [L(N.s14), hy(N.s13, N.s14)]],
+      lab:['native_start()'], at:[(R(N.s13) + L(N.s14)) / 2, hy(N.s13, N.s14) - 16], anchor:'middle',
+      detail:'Java → JNI → native AudioTrack::start()：进程内调用。' },
+    { id:'g17', kind:'control', tags:['control'], from:'s14', to:'s15', pts:[[R(N.s14), hy(N.s14, N.s15)], [L(N.s15), hy(N.s14, N.s15)]],
+      lab:['Binder · start()', '加入活跃列表 · 唤醒'], at:[(R(N.s14) + L(N.s15)) / 2, hy(N.s14, N.s15) - 32], anchor:'middle',
+      detail:'客户端 → audioserver 的 TrackHandle → Track::start()：状态 ACTIVE、addTrack_l() 加入活跃列表、广播唤醒 MixerThread。Track 先处于 FS_FILLING，缓冲区攒到启动水位后才开始消费。' }
+  ];
+}
+/* nodes to keep lit in a path view: every card touched by an edge of that path */
+function nodeView(v) {
+  const keep = new Set();
+  EDGES.forEach(e => { if (e.tags.includes(v)) { keep.add(e.from); keep.add(e.to); } });
+  return [...keep];
+}
+
+/* ------------------------------ svg helpers ------------------------------ */
+const svg = document.getElementById('arch');
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] != null && attrs[k] !== false) e.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, size, fill, o) {
+  o = o || {};
+  const t = el('text', { x, y, fill, 'font-size':size, 'font-family':o.mono ? MONO : FONT, 'font-weight':o.w || 400,
+    'text-anchor':o.anchor || 'start', 'letter-spacing':o.ls || null }, parent);
+  t.textContent = s;
+  return t;
+}
+function pathD(pts, r) {
+  if (pts.length === 2) return 'M' + pts[0].join(' ') + ' L' + pts[1].join(' ');
+  let d = 'M' + pts[0].join(' ');
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+    const v1 = [p1[0] - p0[0], p1[1] - p0[1]], l1 = Math.hypot(v1[0], v1[1]), v2 = [p2[0] - p1[0], p2[1] - p1[1]], l2 = Math.hypot(v2[0], v2[1]);
+    const rr = Math.min(r, l1 / 2, l2 / 2);
+    d += ' L' + (p1[0] - v1[0] / l1 * rr) + ' ' + (p1[1] - v1[1] / l1 * rr) + ' Q' + p1[0] + ' ' + p1[1] + ' ' + (p1[0] + v2[0] / l2 * rr) + ' ' + (p1[1] + v2[1] / l2 * rr);
+  }
+  return d + ' L' + pts[pts.length - 1].join(' ');
+}
+/* white card + soft shadow + outline + 28px icon tile */
+function drawCard(g, x, y, w, h, fill, acc, icon) {
+  el('rect', { x, y, width:w, height:h, rx:12, fill, filter:'url(#nshadow)', class:'card-bg' }, g);
+  el('rect', { x, y, width:w, height:h, rx:12, fill:'none', stroke:T.nodeStroke, 'stroke-width':1, class:'box' }, g);
+  const gi = el('g', { transform:'translate(' + (x + 16) + ' ' + (y + 16) + ') scale(' + (28 / 24) + ')' }, g);
+  el('rect', { x:0, y:0, width:24, height:24, rx:8 * 24 / 28, fill:T.iconFill(acc) }, gi);
+  el('path', { d:ICON[icon], transform:'translate(4.2 4.2) scale(0.65)', fill:'none', stroke:T.ac[acc], 'stroke-width':2.2, 'stroke-linecap':'round', 'stroke-linejoin':'round' }, gi);
+}
+
+/* ------------------------------ render ------------------------------ */
+let T, currentView = 'all', selected = null, zoom = 1;
+const accName = { java:'Java · App 进程', jni:'JNI · App 进程', nat:'native AudioTrack · App 进程', ipc:'Binder / 共享内存 · IPC', af:'AudioFlinger · audioserver' };
+const kindName = { data:'共享内存 · 数据通道', control:'Binder · 控制', link:'进程内调用', infra:'返回值' };
+
+function render() {
+  const theme = document.documentElement.dataset.theme || 'light';
+  T = THEMES[theme];
+  svg.setAttribute('viewBox', '0 0 ' + VB.w + ' ' + VB.h);
+  svg.setAttribute('font-family', FONT);
+  svg.setAttribute('width', VB.w); svg.setAttribute('height', VB.h);
+  svg.style.width = (zoom * 100) + '%'; svg.style.height = 'auto';
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+  const defs = el('defs', {});
+  [['nshadow', 1], ['nshadow-hover', 1.6]].forEach(pair => {
+    const f = el('filter', { id:pair[0], x:'-15%', y:'-30%', width:'130%', height:'175%' }, defs);
+    el('feDropShadow', { dx:0, dy:6, stdDeviation:10, 'flood-color':T.shadowColor, 'flood-opacity':.16 * pair[1] }, f);
+  });
+  const pat = el('pattern', { id:'dots', width:22, height:22, patternUnits:'userSpaceOnUse' }, defs);
+  el('circle', { cx:1, cy:1, r:1, fill:T.dots }, pat);
+
+  /* canvas */
+  el('rect', { x:0, y:0, width:VB.w, height:VB.h, fill:T.bg });
+  el('rect', { x:0, y:0, width:VB.w, height:VB.h, fill:'url(#dots)' });
+  const gLane = el('g', { class:'fade' }), gEdge = el('g', {}), gNode = el('g', {}), gHead = el('g', {});   // paint order: lanes, edges, nodes, heads
+
+  /* participant strip */
+  el('rect', { x:LX, y:HEAD.top, width:LR - LX, height:HEAD.bottom - HEAD.top, rx:16, fill:T.laneFill }, gLane);
+  GROUPS.forEach(gp => {
+    const col = T.ac[gp.c], cx = (gp.x0 + gp.x1) / 2;
+    txt(gLane, cx, HEAD.labelY, gp.label, 10.5, col, { mono:true, w:600, anchor:'middle', ls:'.12em' });
+    el('path', { d:'M' + gp.x0 + ' 46v-3H' + gp.x1 + 'v3', fill:'none', stroke:col, 'stroke-width':1.5, 'stroke-opacity':.55 }, gLane);
+  });
+  for (const id in PART) {
+    const p = PART[id], g = el('g', { class:'node part', 'data-id':id }, gNode);
+    p.y = HEAD.cardY; p.w = CW; p.h = HEAD.cardH;
+    g.style.setProperty('--ac', T.ac[p.acc]);
+    drawCard(g, p.x, p.y, p.w, p.h, T.nodeFill, p.acc, p.icon);
+    txt(g, p.x + 54, p.y + 30, p.title, 13.5, T.title, { w:700 });
+    txt(g, p.x + 18, p.y + 52, p.sub, 11, T.en, { mono:true });
+    p.g = g;
+  }
+
+  /* phase bands */
+  BANDS.forEach((b, i) => {
+    const dot = T.ac[b.acc];
+    el('rect', { x:b.x, y:b.y, width:b.w, height:b.h, rx:16, fill:T.laneFill }, gLane);
+    el('circle', { cx:b.x + 22, cy:b.y + 22, r:7.5, fill:'none', stroke:dot, 'stroke-opacity':.28, 'stroke-width':1.5 }, gLane);
+    el('circle', { cx:b.x + 22, cy:b.y + 22, r:3.5, fill:dot }, gLane);
+    txt(gLane, b.x + 36, b.y + 27, b.title, 13, T.laneTitle, { w:600 });
+    if (b.sub) txt(gLane, b.x + 36 + tw(b.title, '600 13px ' + FONT) + 10, b.y + 27, b.sub, 11.5, T.laneSub, { mono:true });
+    txt(gLane, b.x + b.w - 18, b.y + 30, '0' + (i + 1), 20, T.laneSub, { mono:true, w:700 }).setAttribute('opacity', .45);
+  });
+
+  /* lifelines + the two process boundaries that flank the IPC column */
+  const last = BANDS[BANDS.length - 1], yEnd = last.y + last.h - 8;
+  for (const id in PART) {
+    const x = PART[id].x + CW / 2;
+    el('line', { x1:x, y1:HEAD.bottom + 6, x2:x, y2:yEnd, stroke:T.life, 'stroke-width':1, 'stroke-dasharray':'2 6' }, gLane);
+  }
+  [[PART.nat.x + CW, PART.ipc.x], [PART.ipc.x + CW, PART.af.x]].forEach(pair => {
+    const bx = (pair[0] + pair[1]) / 2, y0 = HEAD.bottom + 4, y1 = yEnd, d = 3.2;
+    el('line', { x1:bx, y1:y0, x2:bx, y2:y1, stroke:T.vm, 'stroke-width':1.5, 'stroke-dasharray':'7 6' }, gLane);
+    [y0 + d, y1 - d].forEach(y => el('rect', { x:bx - d / 2, y:y - d / 2, width:d, height:d, rx:1, fill:T.vm, transform:'rotate(45 ' + bx + ' ' + y + ')' }, gLane));
+  });
+
+  /* realm bar on the left */
+  el('rect', { x:52, y:HEAD.top + 4, width:4, height:yEnd - HEAD.top - 8, rx:2, fill:T.realm }, gLane);
+  const rt = el('text', { transform:'translate(40 ' + ((HEAD.top + yEnd) / 2) + ') rotate(-90)', fill:T.realm, 'font-size':11, 'font-weight':600,
+    'letter-spacing':1.4, 'text-anchor':'middle', 'font-family':MONO }, gLane);
+  rt.textContent = 'AUDIOTRACK 创建流程 · APP ⇄ AUDIOSERVER';
+
+  /* edges. A wire ends where it meets a node outline: it is pulled back so that its head, drawn in the top layer,
+     clears the node's own stroke, shadow and handles. The wire itself stops half-way inside the head. */
+  const aL = 12, dock = 0.5 + 1 + 5.3;                     // arrow length; tip distance from the node border (stops outside the handle ring)
+  const unit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  const onNode = pt => { for (const id in NODES) { const n = NODES[id]; if (pt[0] >= n.x - .5 && pt[0] <= n.x + n.w + .5 && pt[1] >= n.y - .5 && pt[1] <= n.y + n.h + .5) return true; } return false; };
+  const headD = (tip, dir) => {
+    const bx = tip[0] - dir[0] * aL, by = tip[1] - dir[1] * aL, px = -dir[1], py = dir[0], h = aL * .5;
+    return 'M' + tip[0] + ' ' + tip[1] + 'L' + (bx + px * h) + ' ' + (by + py * h) + 'L' + (bx + dir[0] * aL * .25) + ' ' + (by + dir[1] * aL * .25) +
+      'L' + (bx - px * h) + ' ' + (by - py * h) + 'z';
+  };
+  EDGES.forEach(e => {
+    const c = T.edgeColor(e.kind), dash = e.kind === 'infra' ? '7 5' : null, src = e.pts, lastK = src.length - 1, heads = [];
+    const pts = src.map(p => p.slice());
+    [[lastK, true], [0, !!e.both]].forEach(([k, on]) => {
+      if (!on || !onNode(src[k])) return;
+      const inw = unit(src[k === lastK ? lastK - 1 : 1], src[k]);          // continuing past the endpoint, into the node
+      const tip = [src[k][0] - inw[0] * dock, src[k][1] - inw[1] * dock];
+      pts[k] = [tip[0] - inw[0] * aL * .5, tip[1] - inw[1] * aL * .5];
+      heads.push({ tip, dir:inw });
+    });
+    const d = pathD(pts, 12);
+    const g = el('g', { class:'edge fade', 'data-id':e.id, 'data-kind':e.kind }, gEdge);
+    e.g = g;
+    el('path', { d, fill:'none', stroke:c, 'stroke-width':7, 'stroke-linecap':'round', 'stroke-linejoin':'round', opacity:.08 }, g);            // halo
+    el('path', { d, fill:'none', stroke:c, 'stroke-width':9, 'stroke-linecap':'round', 'stroke-linejoin':'round', opacity:0, class:'wire-glow' }, g);
+    const p = el('path', { d, fill:'none', stroke:c, 'stroke-width':2, 'stroke-linecap':'round', 'stroke-linejoin':'round', 'stroke-dasharray':dash, class:'wire' }, g);
+    if (dash) {                                                            // phase the dash pattern so a dash ends exactly at the head
+      const per = dash.split(/\s+/).map(Number), len = p.getTotalLength();
+      p.setAttribute('pathLength', Math.max(per[0], Math.floor(len / (per[0] + per[1])) * (per[0] + per[1]) + per[0]));
+    }
+    el('path', { d, fill:'none', stroke:T.edgeFlow(e.kind), 'stroke-width':1.5, 'stroke-linecap':'round', 'stroke-dasharray':'6 18', opacity:0, class:'wire-flow' }, g);
+    el('path', { d:pathD(src, 12), fill:'none', stroke:'transparent', 'stroke-width':16 }, g);   // hit area, full length up to the nodes
+    if (e.lab) {
+      const w = Math.max(...e.lab.map((s, k) => tw(s, k ? '11px ' + FONT : '600 12px ' + FONT)));
+      const ax = e.at[0], ay = e.at[1], a = e.anchor || 'start';
+      const x = a === 'middle' ? ax - w / 2 - 8 : a === 'end' ? ax - w - 8 : ax - 8, h = e.lab.length * 16 + 8;
+      el('rect', { x, y:ay - 13, width:w + 16, height:h, rx:6, fill:T.labelFill, stroke:T.labelPill, 'stroke-width':1, class:'pill-box' }, g);
+      e.lab.forEach((s, k) => txt(g, a === 'middle' ? ax : a === 'end' ? ax - 8 : ax, ay + k * 16, s, k ? 11 : 12, k ? T.labelSub : c, { w:k ? 400 : 600, anchor:a }));
+    }
+    e.h = el('g', { class:'edge-heads fade', 'data-id':e.id }, gHead);
+    heads.forEach(hd => el('path', { d:headD(hd.tip, hd.dir), fill:c, class:'head' }, e.h));
+  });
+
+  /* event cards */
+  for (const id in NODES) {
+    const n = NODES[id], g = el('g', { class:'node fade', 'data-id':id }, gNode), fill = T.nodeFill, acc = PART[n.part].acc, sel = selected === id;
+    n.g = g;
+    g.style.setProperty('--ac', T.ac[acc]);
+    if (sel) {
+      g.setAttribute('class', 'node fade sel');
+      el('rect', { x:n.x - 5, y:n.y - 5, width:n.w + 10, height:n.h + 10, rx:17, fill:'none', stroke:T.ac[acc], 'stroke-opacity':.3, 'stroke-width':5 }, g);
+    }
+    drawCard(g, n.x, n.y, n.w, n.h, fill, acc, n.icon);
+    if (n.num) {                                                           // step number on the top-right corner
+      const bx = n.x + n.w - 3, by = n.y + 3;
+      el('circle', { cx:bx, cy:by, r:BADGE + 1.5, fill }, g);
+      el('circle', { cx:bx, cy:by, r:BADGE, fill:T.ac[acc], stroke:fill, 'stroke-width':2 }, g);
+      txt(g, bx, by + 3.6, (n.num < 10 ? '0' : '') + n.num, 9.5, T.badgeInk, { mono:true, w:700, anchor:'middle' });
+    }
+    const x0 = n.x + P.padX;
+    txt(g, x0 + P.titleDX, n.y + P.titleY, n.title, n.titleSize, T.title, { w:700 });
+    txt(g, x0, n.y + P.enY, n.en, n.enSize, T.en, { mono:true });
+    n.lines.forEach((ln, k) => {
+      if (ln.bullet) el('circle', { cx:x0 + 3, cy:n.y + n.yLines + k * P.pitch - 4, r:2, fill:T.bullet(acc) }, g);
+      txt(g, x0 + P.indent, n.y + n.yLines + k * P.pitch, ln.text, 12.5, T.line);
+    });
+    /* connection points: one ring per edge endpoint that sits on this card's border */
+    const on = pt => pt[0] >= n.x - .5 && pt[0] <= n.x + n.w + .5 && pt[1] >= n.y - .5 && pt[1] <= n.y + n.h + .5 &&
+      (Math.abs(pt[1] - n.y) < .5 || Math.abs(pt[1] - n.y - n.h) < .5 || Math.abs(pt[0] - n.x) < .5 || Math.abs(pt[0] - n.x - n.w) < .5);
+    const seen = new Set();
+    EDGES.forEach(e => [e.pts[0], e.pts[e.pts.length - 1]].forEach(pt => {
+      const key = pt.join(',');
+      if (on(pt) && !seen.has(key)) { seen.add(key); el('circle', { cx:pt[0], cy:pt[1], r:4.5, fill, stroke:T.ac[acc], 'stroke-width':1.6 }, g); }
+    }));
+  }
+  applyView();
+}
+
+/* ------------------------------ interaction ------------------------------ */
+function applyView() {
+  const keep = currentView === 'all' ? null : nodeView(currentView);
+  /* wire and heads dim together. A selected card keeps its own upstream / downstream links lit; the others fade. */
+  for (const e of EDGES) {
+    const on = currentView === 'all' || e.tags.includes(currentView);
+    const o = !on ? T.edgeDim : (selected && e.from !== selected && e.to !== selected ? T.linkDim : 1);
+    e.g.setAttribute('opacity', o); e.h.setAttribute('opacity', o);
+  }
+  for (const id in NODES) NODES[id].g.setAttribute('opacity', !keep || keep.includes(id) ? 1 : T.nodeDim);
+}
+const panel = document.getElementById('panel'), body = document.getElementById('diagramBody'), wrapEl = document.getElementById('wrap');
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const srcList = arr => '<div class="p-sec"><h4>关键源码</h4><ul>' + arr.map(s => '<li><code>' + esc(s).replace(/\//g, '/\u200b') + '</code></li>').join('') + '</ul></div>';   // may break after a slash
+function showPanel(eyebrow, title, en, html) {
+  document.getElementById('pEyebrow').innerHTML = '<i style="background:' + eyebrow.color + '"></i>' + esc(eyebrow.text);
+  document.getElementById('pTitle').textContent = title;
+  document.getElementById('pEn').textContent = en || '';
+  document.getElementById('pBody').innerHTML = html;
+  panel.classList.add('show'); body.classList.add('has'); wrapEl.classList.add('has');
+}
+function hidePanel() { panel.classList.remove('show'); body.classList.remove('has'); wrapEl.classList.remove('has'); }
+function nodePanel(n) {
+  const d = n.detail || {};
+  const sec = (t, arr) => arr && arr.length ? '<div class="p-sec"><h4>' + t + '</h4><ul>' + arr.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul></div>' : '';
+  let h = sec('发生了什么', d.role) + sec('关键细节', d.points);
+  if (d.src && d.src.length) h += srcList(d.src);
+  if (d.note) h += '<div class="p-note">' + esc(d.note) + '</div>';
+  showPanel({ color:T.ac[PART[n.part].acc], text:accName[PART[n.part].acc] }, (n.num ? String(n.num).padStart(2, '0') + ' · ' : '') + n.title, n.en, h);
+}
+function edgePanel(e) {
+  const a = NODES[e.from], b = NODES[e.to];
+  const html = '<div class="p-sec"><h4>链路</h4><ul><li><b>' + esc(a.title) + '</b> → <b>' + esc(b.title) + '</b></li></ul></div>' +
+    '<div class="p-sec"><h4>链路细节</h4><ul><li>' + esc(e.detail) + '</li></ul></div>';
+  showPanel({ color:T.edgeColor(e.kind), text:kindName[e.kind] }, e.lab ? e.lab[0] : a.title + ' → ' + b.title, e.lab && e.lab[1] ? e.lab[1] : '', html);
+}
+function partPanel(p) {
+  const d = p.detail || {};
+  const html = '<div class="p-sec"><h4>职责</h4><ul>' + d.role.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul></div>' + srcList(d.src);
+  showPanel({ color:T.ac[p.acc], text:accName[p.acc] }, p.title, p.sub, html);
+}
+/* The detail card changes the layout: on wide screens the diagram narrows, on narrow ones a sheet covers the bottom.
+   So anchor the card / wire the detail is about, and while the layout animates nudge the scroll every frame to hold it
+   in place (or, for the bottom sheet, bring it into the band above the sheet). */
+let anchor = null;
+const anchorBox = () => {
+  if (!anchor) return null;
+  const g = anchor.kind === 'part' ? svg.querySelector('.node.part[data-id="' + anchor.id + '"]')
+    : anchor.kind === 'edge' ? svg.querySelector('.edge[data-id="' + anchor.id + '"]') : svg.querySelector('.node[data-id="' + anchor.id + '"]');
+  return g && (g.querySelector('.box') || g.querySelector('.pill-box') || g.querySelector('.wire'));
+};
+function keepAnchor(mutate) {
+  const b0 = anchorBox(), r0 = b0 && b0.getBoundingClientRect();
+  mutate();
+  if (!r0 || !anchorBox()) return;
+  const t0 = performance.now();
+  (function step() { settle(); if (performance.now() - t0 < 440) requestAnimationFrame(step); })();
+  function settle() {
+    const b = anchorBox(); if (!b) return;
+    const r = b.getBoundingClientRect();
+    if (getComputedStyle(panel).position === 'fixed') {            // bottom sheet: bring the card into the band above it
+      if (!panel.classList.contains('show')) return;
+      const top = document.querySelector('.toolbar').getBoundingClientRect().bottom + 16, bottom = panel.getBoundingClientRect().top - 16;
+      let dy = 0;
+      if (r.bottom > bottom + .5) dy = r.bottom - bottom;
+      if (r.top - dy < top) dy = Math.max(0, r.top - top);
+      if (dy) window.scrollBy({ top: dy, behavior: 'instant' });
+      return;
+    }
+    if (Math.abs(r.top - r0.top) > .5) window.scrollBy({ top: r.top - r0.top, behavior: 'instant' });
+    const d = document.getElementById('diagramWrap');
+    if (d.scrollWidth > d.clientWidth + 1 && Math.abs(r.left - r0.left) > .5) d.scrollLeft += r.left - r0.left;
+  }
+}
+function closePanel() {
+  if (!selected && !panel.classList.contains('show')) return;
+  keepAnchor(() => { selected = null; render(); hidePanel(); });
+}
+svg.addEventListener('click', ev => {
+  const eg = ev.target.closest('.edge, .edge-heads'), ng = ev.target.closest('.node');
+  if (ng && !ng.classList.contains('part')) {
+    const id = ng.getAttribute('data-id');
+    if (selected === id) { anchor = { kind:'node', id }; closePanel(); return; }
+    anchor = { kind:'node', id };
+    keepAnchor(() => { selected = id; render(); nodePanel(NODES[id]); });
+  }
+  else if (ng) {
+    const id = ng.getAttribute('data-id'); anchor = { kind:'part', id };
+    keepAnchor(() => { selected = null; render(); partPanel(PART[id]); });
+  }
+  else if (eg) {
+    const id = eg.getAttribute('data-id'); anchor = { kind:'edge', id };
+    keepAnchor(() => { selected = null; render(); edgePanel(EDGES.find(e => e.id === id)); });
+  }
+  else closePanel();
+});
+/* a wire and its heads are two layers; hovering either marks both (the CSS :hover rules cover the wire alone) */
+let hotE = null;
+const setHot = e => {
+  if (e === hotE) return;
+  if (hotE && hotE.g.isConnected) { hotE.g.classList.remove('hot'); hotE.h.classList.remove('hot'); }
+  hotE = e;
+  if (e) { e.g.classList.add('hot'); e.h.classList.add('hot'); }
+};
+svg.addEventListener('pointerover', ev => { const g = ev.target.closest('.edge, .edge-heads'); setHot(g && EDGES.find(e => e.id === g.getAttribute('data-id'))); });
+svg.addEventListener('pointerleave', () => setHot(null));
+document.getElementById('panelClose').onclick = closePanel;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); });
+
+const seg = document.getElementById('views'), segPill = seg.querySelector('.pill');
+function syncSeg() {
+  const b = seg.querySelector('button.on'); if (!b) return;
+  const s = seg.getBoundingClientRect(), r = b.getBoundingClientRect();
+  segPill.style.width = r.width + 'px';
+  segPill.style.transform = 'translateX(' + (r.left - s.left - parseFloat(getComputedStyle(seg).borderLeftWidth)) + 'px)';
+}
+function setView(v) {
+  currentView = v;
+  document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  applyView(); syncSeg();
+}
+seg.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.view); });
+
+/* zoom */
+const setZoom = z => { zoom = Math.min(2.2, Math.max(.6, z)); svg.style.width = (zoom * 100) + '%'; document.getElementById('zReset').textContent = Math.round(zoom * 100) + '%'; };
+document.getElementById('zIn').onclick = () => setZoom(zoom + 0.15);
+document.getElementById('zOut').onclick = () => setZoom(zoom - 0.15);
+document.getElementById('zReset').onclick = () => setZoom(1);
+
+/* theme */
+const TKEY = 'at-create-icon-theme';
+document.getElementById('btnTheme').onclick = () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t; render();
+  try { localStorage.setItem(TKEY, t); } catch (e) {}
+};
+
+/* export: the SVG carries its own canvas, filters and dot grid */
+function svgString() {
+  const c = svg.cloneNode(true);
+  c.setAttribute('xmlns', NS);
+  c.setAttribute('width', VB.w); c.setAttribute('height', VB.h); c.style.width = VB.w + 'px'; c.style.height = VB.h + 'px';
+  return new XMLSerializer().serializeToString(c);
+}
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+const FNAME = 'AudioTrack_create_flow_iconcard';
+document.getElementById('btnSvg').onclick = () => download(new Blob([svgString()], { type:'image/svg+xml;charset=utf-8' }), FNAME + '.svg');
+document.getElementById('btnPng').onclick = () => {
+  const url = URL.createObjectURL(new Blob([svgString()], { type:'image/svg+xml;charset=utf-8' }));
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = VB.w * 2; cv.height = VB.h * 2;
+    const ctx = cv.getContext('2d'); ctx.fillStyle = T.bg; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    cv.toBlob(b => download(b, FNAME + '.png'), 'image/png'); URL.revokeObjectURL(url);
+  };
+  img.src = url;
+};
+
+/* boot */
+try { const s = localStorage.getItem(TKEY); if (s) document.documentElement.dataset.theme = s; } catch (e) {}
+if (/(^|[?&])embed=1(&|$)/.test(location.search)) document.body.classList.add('embed');
+layout(); buildEdges(); render(); syncSeg();
+window.addEventListener('resize', syncSeg);
+})();
+</script>
+</body>
+</html>
