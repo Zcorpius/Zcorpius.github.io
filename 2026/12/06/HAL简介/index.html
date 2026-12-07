@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+
+
+
+  
+
+
+<html class="theme-next muse use-motion" lang="zh-Hans">
+<head>
+  <meta charset="UTF-8"/>
+<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/>
+<meta name="theme-color" content="#222">
+
+<script>
+    (function(){
+        if(''){
+            if (prompt('请输入密码') !== ''){
+                alert('密码错误');
+                history.back();
+            }
+        }
+    })();
+</script>
+
+
+
+  
+  
+    
+    
+  <script src="/lib/pace/pace.min.js?v=1.0.2"></script>
+  <link href="/lib/pace/pace-theme-minimal.min.css?v=1.0.2" rel="stylesheet">
+
+
+
+
+
+
+
+<meta http-equiv="Cache-Control" content="no-transform" />
+<meta http-equiv="Cache-Control" content="no-siteapp" />
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+  
+  <link href="/lib/fancybox/source/jquery.fancybox.css?v=2.1.5" rel="stylesheet" type="text/css" />
+
+
+
+
+
+
+
+<link href="/lib/font-awesome/css/font-awesome.min.css?v=4.6.2" rel="stylesheet" type="text/css" />
+
+<link href="/css/main.css?v=5.1.4" rel="stylesheet" type="text/css" />
+
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/head.jpg?v=5.1.4">
+
+
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/head.jpg?v=5.1.4">
+
+
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/head.jpg?v=5.1.4">
+
+
+  <link rel="mask-icon" href="/images/head.jpg?v=5.1.4" color="#222">
+
+
+
+
+
+  <meta name="keywords" content="HAL," />
+
+
+
+
+
+  <link rel="alternate" href="/atom.xml" title="Zcorpius's Blog" type="application/atom+xml" />
+
+
+
+
+
+
+<meta name="description" content="1. “开放”和“开源”Linux 是开源的：代码全部公开，许可证是 GPLv2，改了内核就必须公开改动。而 Android 常被说成“开放”，但它的开源程度要分层看：    部分 许可证 改动要不要公开    Linux 内核和内核驱动 GPLv2 要   AOSP（框架、原生库、HAL 接口定义） 以 Apache-2.0 为主 不要（需保留版权和许可声明）   Google 的 GMS（Pl">
+<meta property="og:type" content="article">
+<meta property="og:title" content="HAL简介">
+<meta property="og:url" content="https://zcorpius.github.io/2026/12/06/HAL%E7%AE%80%E4%BB%8B/index.html">
+<meta property="og:site_name" content="Zcorpius&#39;s Blog">
+<meta property="og:description" content="1. “开放”和“开源”Linux 是开源的：代码全部公开，许可证是 GPLv2，改了内核就必须公开改动。而 Android 常被说成“开放”，但它的开源程度要分层看：    部分 许可证 改动要不要公开    Linux 内核和内核驱动 GPLv2 要   AOSP（框架、原生库、HAL 接口定义） 以 Apache-2.0 为主 不要（需保留版权和许可声明）   Google 的 GMS（Pl">
+<meta property="og:locale">
+<meta property="article:published_time" content="2026-12-06T15:05:25.000Z">
+<meta property="article:modified_time" content="2026-12-07T15:09:53.728Z">
+<meta property="article:author" content="Zcorpius">
+<meta property="article:tag" content="HAL">
+<meta name="twitter:card" content="summary">
+
+
+
+<script type="text/javascript" id="hexo.configurations">
+  var NexT = window.NexT || {};
+  var CONFIG = {
+    root: '',
+    scheme: 'Muse',
+    version: '5.1.4',
+    sidebar: {"position":"left","display":"post","offset":12,"b2t":false,"scrollpercent":true,"onmobile":false},
+    fancybox: true,
+    tabs: true,
+    motion: {"enable":true,"async":false,"transition":{"post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}},
+    duoshuo: {
+      userId: '0',
+      author: '博主'
+    },
+    algolia: {
+      applicationID: '',
+      apiKey: '',
+      indexName: '',
+      hits: {"per_page":10},
+      labels: {"input_placeholder":"Search for Posts","hits_empty":"We didn't find any results for the search: ${query}","hits_stats":"${hits} results found in ${time} ms"}
+    }
+  };
+</script>
+
+
+
+  <link rel="canonical" href="https://Zcorpius.github.io/2026/12/06/HAL简介/"/>
+
+
+
+
+
+  <title>HAL简介 | Zcorpius's Blog</title>
+  
+
+
+
+
+
+
+
+
+<meta name="generator" content="Hexo 7.3.0">
+<style>.github-emoji { position: relative; display: inline-block; width: 1.2em; min-height: 1.2em; overflow: hidden; vertical-align: top; color: transparent; }  .github-emoji > span { position: relative; z-index: 10; }  .github-emoji img, .github-emoji .fancybox { margin: 0 !important; padding: 0 !important; border: none !important; outline: none !important; text-decoration: none !important; user-select: none !important; cursor: auto !important; }  .github-emoji img { height: 1.2em !important; width: 1.2em !important; position: absolute !important; left: 50% !important; top: 50% !important; transform: translate(-50%, -50%) !important; user-select: none !important; cursor: auto !important; } .github-emoji-fallback { color: inherit; } .github-emoji-fallback img { opacity: 0 !important; }</style>
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" lang="zh-Hans">
+
+  
+  
+    
+  
+
+  <div class="container sidebar-position-left page-post-detail">
+    <div class="headband"></div>
+
+    <header id="header" class="header" itemscope itemtype="http://schema.org/WPHeader">
+      <div class="header-inner"><div class="site-brand-wrapper">
+  <div class="site-meta ">
+    
+
+    <div class="custom-logo-site-title">
+      <a href="/"  class="brand" rel="start">
+        <span class="logo-line-before"><i></i></span>
+        <span class="site-title">Zcorpius's Blog</span>
+        <span class="logo-line-after"><i></i></span>
+      </a>
+    </div>
+      
+        <p class="site-subtitle">追寻自我的崎岖路上从不缺勇敢。</p>
+      
+  </div>
+
+  <div class="site-nav-toggle">
+    <button>
+      <span class="btn-bar"></span>
+      <span class="btn-bar"></span>
+      <span class="btn-bar"></span>
+    </button>
+  </div>
+</div>
+
+<nav class="site-nav">
+  
+
+  
+    <ul id="menu" class="menu">
+      
+        
+        <li class="menu-item menu-item-home">
+          <a href="/" rel="section">
+            
+              <i class="menu-item-icon fa fa-fw fa-home"></i> <br />
+            
+            首页
+          </a>
+        </li>
+      
+        
+        <li class="menu-item menu-item-tags">
+          <a href="/tags/" rel="section">
+            
+              <i class="menu-item-icon fa fa-fw fa-tags"></i> <br />
+            
+            标签
+          </a>
+        </li>
+      
+        
+        <li class="menu-item menu-item-categories">
+          <a href="/categories/" rel="section">
+            
+              <i class="menu-item-icon fa fa-fw fa-th"></i> <br />
+            
+            分类
+          </a>
+        </li>
+      
+        
+        <li class="menu-item menu-item-archives">
+          <a href="/archives/" rel="section">
+            
+              <i class="menu-item-icon fa fa-fw fa-archive"></i> <br />
+            
+            归档
+          </a>
+        </li>
+      
+        
+        <li class="menu-item menu-item-about">
+          <a href="/about/" rel="section">
+            
+              <i class="menu-item-icon fa fa-fw fa-user"></i> <br />
+            
+            关于
+          </a>
+        </li>
+      
+        
+        <li class="menu-item menu-item-阅读">
+          <a href="/top/" rel="section">
+            
+              <i class="menu-item-icon fa fa-fw fa-book"></i> <br />
+            
+            阅读
+          </a>
+        </li>
+      
+        
+        <li class="menu-item menu-item-健身">
+          <a href="/fitness/" rel="section">
+            
+              <i class="menu-item-icon fa fa-fw fa-heartbeat"></i> <br />
+            
+            健身
+          </a>
+        </li>
+      
+
+      
+        <li class="menu-item menu-item-search">
+          
+            <a href="javascript:;" class="popup-trigger">
+          
+            
+              <i class="menu-item-icon fa fa-search fa-fw"></i> <br />
+            
+            搜索
+          </a>
+        </li>
+      
+    </ul>
+  
+
+  
+    <div class="site-search">
+      
+  <div class="popup search-popup local-search-popup">
+  <div class="local-search-header clearfix">
+    <span class="search-icon">
+      <i class="fa fa-search"></i>
+    </span>
+    <span class="popup-btn-close">
+      <i class="fa fa-times-circle"></i>
+    </span>
+    <div class="local-search-input-wrapper">
+      <input autocomplete="off"
+             placeholder="搜索..." spellcheck="false"
+             type="text" id="local-search-input">
+    </div>
+  </div>
+  <div id="local-search-result"></div>
+</div>
+
+
+
+    </div>
+  
+</nav>
+
+
+
+ </div>
+    </header>
+
+    <main id="main" class="main">
+      <div class="main-inner">
+        <div class="content-wrap">
+          <div id="content" class="content">
+            
+
+  <div id="posts" class="posts-expand">
+    
+
+  
+
+  
+  
+  
+
+  <article class="post post-type-normal" itemscope itemtype="http://schema.org/Article">
+  
+  
+  
+  <div class="post-block">
+    <link itemprop="mainEntityOfPage" href="https://Zcorpius.github.io/2026/12/06/HAL%E7%AE%80%E4%BB%8B/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="name" content="">
+      <meta itemprop="description" content="">
+      <meta itemprop="image" content="/images/head.jpg">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Zcorpius's Blog">
+    </span>
+
+    
+      <header class="post-header">
+
+        
+        
+          <h1 class="post-title" itemprop="name headline">HAL简介</h1>
+        
+
+        <div class="post-meta">
+          <span class="post-time">
+            
+              <span class="post-meta-item-icon">
+                <i class="fa fa-calendar-o"></i>
+              </span>
+              
+                <span class="post-meta-item-text">发表于</span>
+              
+              <time title="创建于" itemprop="dateCreated datePublished" datetime="2026-12-06T23:05:25+08:00">
+                2026-12-06
+              </time>
+            
+
+            
+
+            
+          </span>
+
+          
+            <span class="post-category" >
+            
+              <span class="post-meta-divider">|</span>
+            
+              <span class="post-meta-item-icon">
+                <i class="fa fa-folder-o"></i>
+              </span>
+              
+                <span class="post-meta-item-text">分类于</span>
+              
+              
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/HAL/" itemprop="url" rel="index">
+                    <span itemprop="name">HAL</span>
+                  </a>
+                </span>
+
+                
+                
+              
+            </span>
+          
+
+          
+            
+          
+
+          
+          
+
+          
+
+          
+            <div class="post-wordcount">
+              
+                
+                <span class="post-meta-item-icon">
+                  <i class="fa fa-file-word-o"></i>
+                </span>
+                
+                  <span class="post-meta-item-text">字数统计&#58;</span>
+                
+                <span title="字数统计">
+                  2.5k
+                </span>
+              
+
+              
+                <span class="post-meta-divider">|</span>
+              
+
+              
+                <span class="post-meta-item-icon">
+                  <i class="fa fa-clock-o"></i>
+                </span>
+                
+                  <span class="post-meta-item-text">阅读时长 &asymp;</span>
+                
+                <span title="阅读时长">
+                  10
+                </span>
+              
+            </div>
+          
+
+          
+
+        </div>
+      </header>
+    
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+      
+
+      
+        <h1 id="1-“开放”和“开源”"><a href="#1-“开放”和“开源”" class="headerlink" title="1. “开放”和“开源”"></a>1. “开放”和“开源”</h1><p>Linux 是开源的：代码全部公开，许可证是 GPLv2，改了内核就必须公开改动。而 Android 常被说成“开放”，但它的开源程度要分层看：</p>
+<table>
+<thead>
+<tr>
+<th>部分</th>
+<th>许可证</th>
+<th>改动要不要公开</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Linux 内核和内核驱动</td>
+<td>GPLv2</td>
+<td>要</td>
+</tr>
+<tr>
+<td>AOSP（框架、原生库、HAL 接口定义）</td>
+<td>以 Apache-2.0 为主</td>
+<td>不要（需保留版权和许可声明）</td>
+</tr>
+<tr>
+<td>Google 的 GMS（Play 商店、Gmail 等）</td>
+<td>闭源</td>
+<td>不公开</td>
+</tr>
+<tr>
+<td>厂商自己的 HAL 实现</td>
+<td>厂商自定</td>
+<td>法律上不要求，有的开源，有的不开源</td>
+</tr>
+</tbody></table>
+<p>Android 的“开放”指源码可看、可改、改了不用公开，它和 Linux“开源”的差别主要在许可证。</p>
+<p>和 HAL 直接相关的是表里最后两行：HAL 的接口定义在 AOSP 里，是开源的；厂商按接口写的实现不受 GPL 约束，可以不开源，但也可以开源。所以“HAL 层可以不开源”是对的，“HAL 层不开源”是错的。</p>
+<h1 id="2-HAL-是什么"><a href="#2-HAL-是什么" class="headerlink" title="2. HAL 是什么"></a>2. HAL 是什么</h1><p>HAL（Hardware Abstraction Layer，硬件抽象层）位于 Android 框架和 Linux 内核之间。它由两部分组成：Google 定义的一组统一接口，以及芯片厂商按接口提供的实现。框架只依赖接口，不关心下面是哪家芯片；厂商只负责实现，不改框架。</p>
+<p>它同时解决三个方向的问题：</p>
+<ul>
+<li><strong>对上</strong>：隐藏硬件平台差异，向上提供统一的硬件平台。同一套框架代码能跑在不同的 SoC 上，移植时只换实现。</li>
+<li><strong>对下</strong>：给厂商一个合法的位置放自己的硬件知识，比如调校参数、算法、和 DSP 打交道的协议。</li>
+<li><strong>对升级</strong>：接口稳定之后，框架和厂商实现可以各自升级，不必一起编译、一起发布。</li>
+</ul>
+<h1 id="3-为什么需要-HAL"><a href="#3-为什么需要-HAL" class="headerlink" title="3. 为什么需要 HAL"></a>3. 为什么需要 HAL</h1><h2 id="3-1-具体原因"><a href="#3-1-具体原因" class="headerlink" title="3.1 具体原因"></a>3.1 具体原因</h2><ol>
+<li><strong>不受内核 GPL 约束。</strong> 内核遵循 GPLv2(GNU GPL version 2)，进了内核的驱动必须公开源码，而硬件厂商不愿公开驱动细节。用户空间不受这个约束，所以能放到用户空间的逻辑都放进 HAL，内核里只保留基本操作。</li>
+<li><strong>屏蔽硬件差异。</strong> 硬件相关的接口由 Google 固定下来，框架层不关心具体硬件，厂商只负责按接口提供各自的 HAL 实现。</li>
+<li><strong>Android 对硬件有特殊要求，Linux 没有标准接口。</strong> 这是书上原文的“原因二”，需要 Android 自己定义一套接口。</li>
+<li><strong>框架与厂商实现解耦。</strong> Android 8.0 之后新增。双方都遵守同一套 HAL 接口，Google 的 system 分区就能独立于厂商的 vendor 分区升级。</li>
+</ol>
+<div class="markdown-alert markdown-alert-important">
+<p class="markdown-alert-title"><svg class="octicon octicon-report mr-2" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v9.5A1.75 1.75 0 0 1 14.25 13H8.06l-2.573 2.573A1.458 1.458 0 0 1 3 14.543V13H1.75A1.75 1.75 0 0 1 0 11.25Zm1.75-.25a.25.25 0 0 0-.25.25v9.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h6.5a.25.25 0 0 0 .25-.25v-9.5a.25.25 0 0 0-.25-.25Zm7 2.25v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 9a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"></path></svg>Important</p>
+<p>四条可以压成一句话：<strong>接口由 Google 固定，实现交给厂商；内核只做访问通道，厂商细节留在用户空间。</strong></p>
+</div>
+<h2 id="3-2-一个绕不开的约束"><a href="#3-2-一个绕不开的约束" class="headerlink" title="3.2 一个绕不开的约束"></a>3.2 一个绕不开的约束</h2><p>寄存器、中断、DMA 这些对硬件的直接操作只有内核空间有权限做，所以驱动不可能整个放进用户空间。这就是驱动必须拆成两半的原因。</p>
+<h2 id="3-3-驱动在内核和用户空间的分工"><a href="#3-3-驱动在内核和用户空间的分工" class="headerlink" title="3.3 驱动在内核和用户空间的分工"></a>3.3 驱动在内核和用户空间的分工</h2><table>
+<thead>
+<tr>
+<th></th>
+<th>内核空间</th>
+<th>用户空间</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>放什么</td>
+<td>Linux 驱动模块</td>
+<td>HAL 实现</td>
+</tr>
+<tr>
+<td>许可证</td>
+<td>GPLv2，源码公开</td>
+<td>不受 GPL 约束</td>
+</tr>
+<tr>
+<td>职责</td>
+<td>只提供硬件访问通道</td>
+<td>封装硬件细节与参数、调校和策略、与 DSP 等协处理器的交互</td>
+</tr>
+</tbody></table>
+<h2 id="3-4-书上原文需要改的两句"><a href="#3-4-书上原文需要改的两句" class="headerlink" title="3.4 书上原文需要改的两句"></a>3.4 书上原文需要改的两句</h2><ul>
+<li><strong>“HAL 层代码没有开源，所以 Android 才被 Linux 家族剔除”不成立。</strong> 2010 年 2 月随 Linux 2.6.33 被移出 staging 的，是当时放在 <code>drivers/staging/android/</code> 下的一批驱动：binder、logger、lowmemorykiller、ram_console、timed_gpio、timed_output。当时负责 staging 的 Greg Kroah-Hartman 给出的原因是：这些代码放进 staging 是为了合入主线，但没有人维护和推进，所以删掉。这和 HAL 开不开源无关，何况进了内核的代码本来就必须是 GPL 开源的。</li>
+<li><strong>“HAL 层代码没有开源”太绝对。</strong> HAL 的接口定义在 AOSP 里是开源的，不开源的只是部分厂商实现。</li>
+</ul>
+<h1 id="4-HAL-发展历史"><a href="#4-HAL-发展历史" class="headerlink" title="4. HAL 发展历史"></a>4. HAL 发展历史</h1><h2 id="4-1-时间线"><a href="#4-1-时间线" class="headerlink" title="4.1 时间线"></a>4.1 时间线</h2><table>
+<thead>
+<tr>
+<th>时间</th>
+<th>Android 版本</th>
+<th>事件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>2009-09</td>
+<td>1.6</td>
+<td><code>libhardware_legacy</code> 里已经是 C++ 抽象类式的 HAL：<code>AudioHardwareInterface.h</code>、<code>gps.h</code>、<code>wifi.h</code>、<code>power.h</code>、<code>vibrator.h</code> 等</td>
+</tr>
+<tr>
+<td>2009-10</td>
+<td>2.0</td>
+<td><code>libhardware</code> 里是 C 结构体模块（<code>hw_module_t</code> / <code>hw_device_t</code>，由 <code>hw_get_module</code> 加载）：<code>hardware.h</code>、<code>gralloc.h</code>、<code>lights.h</code>、<code>sensors.h</code> 等，这时还没有音频和 GPS</td>
+</tr>
+<tr>
+<td>2011</td>
+<td>4.0</td>
+<td><code>libhardware</code> 新增 <code>audio.h</code>、<code>audio_effect.h</code>、<code>audio_policy.h</code>、<code>camera.h</code>、<code>hwcomposer.h</code>。音频从 C++ 抽象类改成 C 结构体模块，这是 <code>audio.primary.*.so</code> 这种形态的来源</td>
+</tr>
+<tr>
+<td>2017-05</td>
+<td>—</td>
+<td>Google 宣布 Project Treble</td>
+</tr>
+<tr>
+<td>2017-08</td>
+<td>8.0</td>
+<td>Project Treble 落地：system 和 vendor 分区分离，引入 HIDL、VINTF、VNDK、VTS。出厂为 8.0 的设备必须支持</td>
+</tr>
+<tr>
+<td>2019</td>
+<td>10</td>
+<td>官方 HIDL 页面写明 HIDL 已废弃，由 AIDL 取代</td>
+</tr>
+<tr>
+<td>2020</td>
+<td>11</td>
+<td>可以用 AIDL 写 HAL；GKI 引入（可选）</td>
+</tr>
+<tr>
+<td>2021</td>
+<td>12</td>
+<td>GKI 对新出厂设备强制</td>
+</tr>
+<tr>
+<td>2022</td>
+<td>13</td>
+<td>HIDL 音频 HAL 停在 7.1，不再有新版本</td>
+</tr>
+<tr>
+<td>2023</td>
+<td>14</td>
+<td>官方：Android 14 起音频 HAL 接口用 Stable AIDL 定义；兼容性矩阵同时列出 HIDL 和 AIDL 两组音频 HAL</td>
+</tr>
+<tr>
+<td>2024</td>
+<td>15</td>
+<td>兼容性矩阵只列 AIDL 音频 HAL</td>
+</tr>
+<tr>
+<td>2025</td>
+<td>16</td>
+<td>兼容性矩阵只列 AIDL 音频 HAL，版本到 3</td>
+</tr>
+</tbody></table>
+<p>前三行是在对应发布 tag 的 AOSP 源码目录里核对出来的（1.6 看 <code>libhardware_legacy/include/hardware_legacy/</code>，2.0、2.3.7 和 4.0.3 看 <code>libhardware/include/hardware/</code>）。<code>libhardware_legacy</code> 仓库里最早的 tag 是 1.6，更早的版本没法从 tag 核对。</p>
+<h2 id="4-2-阶段一：Legacy-HAL（Android-8-0-之前）"><a href="#4-2-阶段一：Legacy-HAL（Android-8-0-之前）" class="headerlink" title="4.2 阶段一：Legacy HAL（Android 8.0 之前）"></a>4.2 阶段一：Legacy HAL（Android 8.0 之前）</h2><p>官方把 Android 8.0 之前的 HAL 统称为旧式 HAL（Legacy HAL），原文是 “refers broadly to all pre-Android 8.0 HALs (deprecated in Android 8)”。</p>
+<ul>
+<li><strong>形态</strong>：编成 <code>.so</code>，按 <code>&lt;module_type&gt;.&lt;device_name&gt;</code> 命名，导出 <code>HAL_MODULE_INFO_SYM</code>，由系统在需要时动态加载。</li>
+<li><strong>问题一：没有稳定性保证。</strong> 原文是 “Legacy HALs never provided hard stability guarantees”。</li>
+<li><strong>问题二：升级代价大。</strong> 厂商的 HAL 代码和框架耦合在一起，官方博客的原话是 “a lot of code across Android needs to be updated when a device moves to a newer version of Android”。</li>
+</ul>
+<h2 id="4-3-阶段二：Project-Treble-与-HIDL（2017-年起）"><a href="#4-3-阶段二：Project-Treble-与-HIDL（2017-年起）" class="headerlink" title="4.3 阶段二：Project Treble 与 HIDL（2017 年起）"></a>4.3 阶段二：Project Treble 与 HIDL（2017 年起）</h2><p>2017 年 5 月 12 日，Google 在官方博客宣布 Project Treble，称它是 “the biggest change to the low-level system architecture of Android to date”。</p>
+<ul>
+<li><strong>做法</strong>：把厂商实现和 Android 框架分开，分别放进 <code>/vendor</code> 和 <code>/system</code> 分区，中间是一个稳定的厂商接口，由 VTS 验证。</li>
+<li><strong>范围</strong>：“Project Treble will be coming to all new devices launched with Android O and beyond.”</li>
+<li><strong>HIDL 的两种运行方式</strong>：binderized 是独立进程，“run in a separate process from the client”；passthrough 是共享库，“dlopened by the client”，只支持 C++。</li>
+<li><strong>VINTF</strong>：设备清单描述设备能提供什么，框架兼容性矩阵描述框架需要什么，两者在 OTA 时核对。HAL 从此有了版本号和兼容性检查。</li>
+<li><strong>兼容旧 HAL</strong>：旧式 HAL 可以用 HIDL 包装器包起来继续用。</li>
+</ul>
+<h2 id="4-4-阶段三：AIDL（Android-11-起）"><a href="#4-4-阶段三：AIDL（Android-11-起）" class="headerlink" title="4.4 阶段三：AIDL（Android 11 起）"></a>4.4 阶段三：AIDL（Android 11 起）</h2><ul>
+<li>官方原文：“Android 11 introduces the ability to use AIDL for HALs in Android, making it possible to implement parts of Android without HIDL.”</li>
+<li>HAL 概览页面的建议：“Instead of HIDL, you should use AIDL for HALs.” 已有的 HIDL HAL 仍然支持。</li>
+<li><strong>规则</strong>：跨分区的 HAL 必须用 Stable AIDL；类型要加 <code>@VintfStability</code>；写进清单的接口必须冻结在已发布的版本上，由 VTS 检查；厂商侧使用 NDK 后端 <code>libbinder_ndk</code>，走 <code>/dev/binder</code>。</li>
+<li><strong>兼容旧 HAL</strong>：旧式 HAL 也能用 AIDL 包装器包起来，原文是 “Some HAL implementations wrap legacy interfaces, such as those in libhardware, in an AIDL or HIDL wrapper.”</li>
+<li><strong>内核侧的同样思路</strong>：GKI 把内核拆成 Google 维护的核心和厂商模块。Android 11 引入（可选），Android 12 起新出厂设备必须使用。</li>
+</ul>
+<p>两处官方页面对 HIDL 废弃的版本说法不一致：HIDL 页面写 “As of Android 10, HIDL is deprecated and has been replaced by Android Interface Definition Language (AIDL).”，HAL 概览页面写 “As of Android 13, HIDL has been deprecated.”。结论是一致的：不再新增 HIDL，已有的继续支持。</p>
+<h2 id="4-5-音频-HAL-的版本线"><a href="#4-5-音频-HAL-的版本线" class="headerlink" title="4.5 音频 HAL 的版本线"></a>4.5 音频 HAL 的版本线</h2><p>框架兼容性矩阵列出了每个出厂版本对应的 HAL 要求。下表是音频部分：</p>
+<table>
+<thead>
+<tr>
+<th>出厂版本</th>
+<th>矩阵档位（level）</th>
+<th>矩阵里的音频 HAL</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Android 8.0（O，2017）</td>
+<td>1</td>
+<td>HIDL 2.0</td>
+</tr>
+<tr>
+<td>Android 8.1（O MR1，2017）</td>
+<td>2</td>
+<td>HIDL 2.0</td>
+</tr>
+<tr>
+<td>Android 9（P，2018）</td>
+<td>3</td>
+<td>HIDL 4.0</td>
+</tr>
+<tr>
+<td>Android 10（Q，2019）</td>
+<td>4</td>
+<td>HIDL 5.0</td>
+</tr>
+<tr>
+<td>Android 11（R，2020）</td>
+<td>5</td>
+<td>HIDL 6.0</td>
+</tr>
+<tr>
+<td>Android 12（S，2021）</td>
+<td>6</td>
+<td>HIDL 6.0 / 7.0</td>
+</tr>
+<tr>
+<td>Android 13（T，2022）</td>
+<td>7</td>
+<td>HIDL 6.0 / 7.0–7.1</td>
+</tr>
+<tr>
+<td>Android 14（U，2023）</td>
+<td>8</td>
+<td>HIDL 6.0 / 7.0–7.1，另有 AIDL <code>android.hardware.audio.core</code> 1</td>
+</tr>
+<tr>
+<td>Android 15（V，2024）</td>
+<td>202404</td>
+<td>AIDL <code>android.hardware.audio.core</code> 1–2</td>
+</tr>
+<tr>
+<td>Android 16（2025）</td>
+<td>202504</td>
+<td>AIDL <code>android.hardware.audio.core</code> 1–3</td>
+</tr>
+</tbody></table>
+<p>说明：</p>
+<ul>
+<li>数据来自 AOSP <code>hardware/interfaces/</code> 下的兼容性矩阵，在各发布 tag 上核对（8.0 和 8.1 的文件在仓库根目录，9 及以后在 <code>compatibility_matrices/</code> 下）。</li>
+<li>必选还是可选：Android 8.0 到 13 的音频条目是必选项；Android 14 把 HIDL 和 AIDL 两组都列为可选项（<code>optional="true"</code>）；Android 15 和 16 只列 AIDL 条目。</li>
+<li>档位和出厂版本的对应：1 档对应 8.0（与 <code>android-8.0.0_r1</code> 的矩阵只差 5 行），2 档对应 8.1（与 <code>android-8.1.0_r1</code> 的矩阵去掉 <code>level</code> 属性后逐行相同），其余各档对应各自首次出现的发布版本。</li>
+<li>main 分支上 2 到 4 档已删除，5 档只剩废弃说明，旧档位要去看发布 tag。</li>
+<li>官方说明：“In Android 14 and higher, the Audio HAL interface is defined using Stable AIDL.” AOSP 里音频 HAL 目录的 README 也写着 “Android U and above uses AIDL audio HAL.”</li>
+<li>AIDL 版的入口：核心部分是 <code>IModule.aidl</code>，音效部分是 <code>IFactory.aidl</code>。</li>
+</ul>
+<h1 id="5-HAL-三种形态对比"><a href="#5-HAL-三种形态对比" class="headerlink" title="5. HAL 三种形态对比"></a>5. HAL 三种形态对比</h1><table>
+<thead>
+<tr>
+<th></th>
+<th>旧式 HAL</th>
+<th>HIDL HAL</th>
+<th>AIDL HAL</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>时期</td>
+<td>Android 8.0 之前</td>
+<td>Android 8.0 起</td>
+<td>Android 11 起</td>
+</tr>
+<tr>
+<td>接口怎么定义</td>
+<td>C 头文件（<code>hardware/libhardware</code>）</td>
+<td><code>.hal</code> 文件（<code>hardware/interfaces/</code>）</td>
+<td><code>.aidl</code> 文件（<code>hardware/interfaces/</code>）</td>
+</tr>
+<tr>
+<td>运行方式</td>
+<td><code>.so</code>，加载进系统进程</td>
+<td>binderized：独立进程；passthrough：<code>.so</code> 被调用方加载</td>
+<td>独立进程</td>
+</tr>
+<tr>
+<td>通信方式</td>
+<td>函数调用</td>
+<td>hwBinder</td>
+<td>Binder（<code>/dev/binder</code>）</td>
+</tr>
+<tr>
+<td>稳定性</td>
+<td>没有稳定性保证</td>
+<td>有版本号，由 VINTF 管兼容</td>
+<td>Stable AIDL，<code>@VintfStability</code>，由 VINTF 管兼容</td>
+</tr>
+<tr>
+<td>现状</td>
+<td>已废弃，可被包装后使用</td>
+<td>官方称已废弃，已有的仍支持</td>
+<td>官方推荐</td>
+</tr>
+</tbody></table>
+
+      
+    </div>
+    
+    
+    
+
+    
+
+    
+
+    
+
+    <footer class="post-footer">
+      
+        <div class="post-tags">
+          
+            <a href="/tags/HAL/" rel="tag"># HAL</a>
+          
+        </div>
+      
+
+      
+      
+      
+
+      
+        <div class="post-nav">
+          <div class="post-nav-next post-nav-item">
+            
+              <a href="/2026/10/27/AudioService%E5%89%96%E6%9E%90/" rel="next" title="AudioService 剖析">
+                <i class="fa fa-chevron-left"></i> AudioService 剖析
+              </a>
+            
+          </div>
+
+          <span class="post-nav-divider"></span>
+
+          <div class="post-nav-prev post-nav-item">
+            
+          </div>
+        </div>
+      
+
+      
+      
+    </footer>
+  </div>
+  
+  
+  
+  </article>
+
+
+
+    <div class="post-spread">
+      
+    </div>
+  </div>
+
+
+          </div>
+          
+
+
+          
+
+  
+
+
+
+        </div>
+        
+          
+  
+  <div class="sidebar-toggle">
+    <div class="sidebar-toggle-line-wrap">
+      <span class="sidebar-toggle-line sidebar-toggle-line-first"></span>
+      <span class="sidebar-toggle-line sidebar-toggle-line-middle"></span>
+      <span class="sidebar-toggle-line sidebar-toggle-line-last"></span>
+    </div>
+  </div>
+
+  <aside id="sidebar" class="sidebar">
+    
+    <div class="sidebar-inner">
+
+      
+
+      
+        <ul class="sidebar-nav motion-element">
+          <li class="sidebar-nav-toc sidebar-nav-active" data-target="post-toc-wrap">
+            文章目录
+          </li>
+          <li class="sidebar-nav-overview" data-target="site-overview-wrap">
+            站点概览
+          </li>
+        </ul>
+      
+
+      <section class="site-overview-wrap sidebar-panel">
+        <div class="site-overview">
+          <div class="site-author motion-element" itemprop="author" itemscope itemtype="http://schema.org/Person">
+            
+              <img class="site-author-image" itemprop="image"
+                src="/images/head.jpg"
+                alt="" />
+            
+              <p class="site-author-name" itemprop="name"></p>
+              <p class="site-description motion-element" itemprop="description"></p>
+          </div>
+
+          <nav class="site-state motion-element">
+
+            
+              <div class="site-state-item site-state-posts">
+              
+                <a href="/archives/%7C%7C%20archive">
+              
+                  <span class="site-state-item-count">53</span>
+                  <span class="site-state-item-name">日志</span>
+                </a>
+              </div>
+            
+
+            
+              
+              
+              <div class="site-state-item site-state-categories">
+                <a href="/categories/index.html">
+                  <span class="site-state-item-count">20</span>
+                  <span class="site-state-item-name">分类</span>
+                </a>
+              </div>
+            
+
+            
+              
+              
+              <div class="site-state-item site-state-tags">
+                <a href="/tags/index.html">
+                  <span class="site-state-item-count">37</span>
+                  <span class="site-state-item-name">标签</span>
+                </a>
+              </div>
+            
+
+          </nav>
+
+          
+            <div class="feed-link motion-element">
+              <a href="/atom.xml" rel="alternate">
+                <i class="fa fa-rss"></i>
+                RSS
+              </a>
+            </div>
+          
+
+          
+            <div class="links-of-author motion-element">
+                
+                  <span class="links-of-author-item">
+                    <a href="https://github.com/Zcorpius" target="_blank" title="GitHub">
+                      
+                        <i class="fa fa-fw fa-github"></i>GitHub</a>
+                  </span>
+                
+                  <span class="links-of-author-item">
+                    <a href="https://www.zhihu.com/people/lin-li-yike-cao/activities" target="_blank" title="ZhiHu">
+                      
+                        <i class="fa fa-fw fa-globe"></i>ZhiHu</a>
+                  </span>
+                
+            </div>
+          
+
+          
+          
+
+          
+          
+            <div class="links-of-blogroll motion-element links-of-blogroll-block">
+              <div class="links-of-blogroll-title">
+                <i class="fa  fa-fw fa-link"></i>
+                Links
+              </div>
+              <ul class="links-of-blogroll-list">
+                
+                  <li class="links-of-blogroll-item">
+                    <a href="https://blog.schwarzeni.com/" title="Schwarzeni" target="_blank">Schwarzeni</a>
+                  </li>
+                
+                  <li class="links-of-blogroll-item">
+                    <a href="https://www.qcmoke.cn/" title="qcmoke" target="_blank">qcmoke</a>
+                  </li>
+                
+                  <li class="links-of-blogroll-item">
+                    <a href="https://www.zhoujianguo.ltd/" title="ZhouJianGuo" target="_blank">ZhouJianGuo</a>
+                  </li>
+                
+                  <li class="links-of-blogroll-item">
+                    <a href="https://hishiro-xiao.github.io/" title="hishiro-xiao" target="_blank">hishiro-xiao</a>
+                  </li>
+                
+              </ul>
+            </div>
+          
+
+          
+
+        </div>
+      </section>
+
+      
+      <!--noindex-->
+        <section class="post-toc-wrap motion-element sidebar-panel sidebar-panel-active">
+          <div class="post-toc">
+
+            
+              
+            
+
+            
+              <div class="post-toc-content"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#1-%E2%80%9C%E5%BC%80%E6%94%BE%E2%80%9D%E5%92%8C%E2%80%9C%E5%BC%80%E6%BA%90%E2%80%9D"><span class="nav-text">1. “开放”和“开源”</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#2-HAL-%E6%98%AF%E4%BB%80%E4%B9%88"><span class="nav-text">2. HAL 是什么</span></a></li><li class="nav-item nav-level-1"><a class="nav-link" href="#3-%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81-HAL"><span class="nav-text">3. 为什么需要 HAL</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#3-1-%E5%85%B7%E4%BD%93%E5%8E%9F%E5%9B%A0"><span class="nav-text">3.1 具体原因</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-2-%E4%B8%80%E4%B8%AA%E7%BB%95%E4%B8%8D%E5%BC%80%E7%9A%84%E7%BA%A6%E6%9D%9F"><span class="nav-text">3.2 一个绕不开的约束</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-3-%E9%A9%B1%E5%8A%A8%E5%9C%A8%E5%86%85%E6%A0%B8%E5%92%8C%E7%94%A8%E6%88%B7%E7%A9%BA%E9%97%B4%E7%9A%84%E5%88%86%E5%B7%A5"><span class="nav-text">3.3 驱动在内核和用户空间的分工</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-4-%E4%B9%A6%E4%B8%8A%E5%8E%9F%E6%96%87%E9%9C%80%E8%A6%81%E6%94%B9%E7%9A%84%E4%B8%A4%E5%8F%A5"><span class="nav-text">3.4 书上原文需要改的两句</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#4-HAL-%E5%8F%91%E5%B1%95%E5%8E%86%E5%8F%B2"><span class="nav-text">4. HAL 发展历史</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#4-1-%E6%97%B6%E9%97%B4%E7%BA%BF"><span class="nav-text">4.1 时间线</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-2-%E9%98%B6%E6%AE%B5%E4%B8%80%EF%BC%9ALegacy-HAL%EF%BC%88Android-8-0-%E4%B9%8B%E5%89%8D%EF%BC%89"><span class="nav-text">4.2 阶段一：Legacy HAL（Android 8.0 之前）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-3-%E9%98%B6%E6%AE%B5%E4%BA%8C%EF%BC%9AProject-Treble-%E4%B8%8E-HIDL%EF%BC%882017-%E5%B9%B4%E8%B5%B7%EF%BC%89"><span class="nav-text">4.3 阶段二：Project Treble 与 HIDL（2017 年起）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-4-%E9%98%B6%E6%AE%B5%E4%B8%89%EF%BC%9AAIDL%EF%BC%88Android-11-%E8%B5%B7%EF%BC%89"><span class="nav-text">4.4 阶段三：AIDL（Android 11 起）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-5-%E9%9F%B3%E9%A2%91-HAL-%E7%9A%84%E7%89%88%E6%9C%AC%E7%BA%BF"><span class="nav-text">4.5 音频 HAL 的版本线</span></a></li></ol></li><li class="nav-item nav-level-1"><a class="nav-link" href="#5-HAL-%E4%B8%89%E7%A7%8D%E5%BD%A2%E6%80%81%E5%AF%B9%E6%AF%94"><span class="nav-text">5. HAL 三种形态对比</span></a></li></ol></div>
+            
+
+          </div>
+        </section>
+      <!--/noindex-->
+      
+
+      
+
+    </div>
+  </aside>
+
+
+        
+      </div>
+    </main>
+
+    <footer id="footer" class="footer">
+      <div class="footer-inner">
+        <div class="copyright">&copy; <span itemprop="copyrightYear">2026</span>
+  <span class="with-love">
+    <i class="fa fa-user"></i>
+  </span>
+  <span class="author" itemprop="copyrightHolder">Zcorpius</span>
+
+  
+</div>
+
+<!--
+
+
+
+
+
+  <div class="theme-info">主题 &mdash; <a class="theme-link" target="_blank" href="https://github.com/iissnan/hexo-theme-next">NexT.Muse</a> v5.1.4</div>
+
+
+-->
+
+
+
+        
+
+
+
+
+
+
+
+        
+      </div>
+    </footer>
+
+    
+      <div class="back-to-top">
+        <i class="fa fa-arrow-up"></i>
+        
+          <span id="scrollpercent"><span>0</span>%</span>
+        
+      </div>
+    
+
+    
+
+  </div>
+
+  
+
+<script type="text/javascript">
+  if (Object.prototype.toString.call(window.Promise) !== '[object Function]') {
+    window.Promise = null;
+  }
+</script>
+
+
+
+
+
+
+
+
+
+  
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+  
+  
+    <script type="text/javascript" src="/lib/jquery/index.js?v=2.1.3"></script>
+  
+
+  
+  
+    <script type="text/javascript" src="/lib/fastclick/lib/fastclick.min.js?v=1.0.6"></script>
+  
+
+  
+  
+    <script type="text/javascript" src="/lib/jquery_lazyload/jquery.lazyload.js?v=1.9.7"></script>
+  
+
+  
+  
+    <script type="text/javascript" src="/lib/velocity/velocity.min.js?v=1.2.1"></script>
+  
+
+  
+  
+    <script type="text/javascript" src="/lib/velocity/velocity.ui.min.js?v=1.2.1"></script>
+  
+
+  
+  
+    <script type="text/javascript" src="/lib/fancybox/source/jquery.fancybox.pack.js?v=2.1.5"></script>
+  
+
+  
+  
+    <script type="text/javascript" src="/lib/canvas-nest/canvas-nest.min.js"></script>
+  
+
+
+  
+
+
+  <script type="text/javascript" src="/js/src/utils.js?v=5.1.4"></script>
+
+  <script type="text/javascript" src="/js/src/motion.js?v=5.1.4"></script>
+
+
+
+  
+  
+
+  
+  <script type="text/javascript" src="/js/src/scrollspy.js?v=5.1.4"></script>
+<script type="text/javascript" src="/js/src/post-details.js?v=5.1.4"></script>
+
+
+
+  
+
+
+  <script type="text/javascript" src="/js/src/bootstrap.js?v=5.1.4"></script>
+
+
+
+  
+
+
+  
+
+
+
+
+	
+
+
+
+
+
+  
+
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+  <script type="text/javascript">
+    // Popup Window;
+    var isfetched = false;
+    var isXml = true;
+    // Search DB path;
+    var search_path = "search.xml";
+    if (search_path.length === 0) {
+      search_path = "search.xml";
+    } else if (/json$/i.test(search_path)) {
+      isXml = false;
+    }
+    var path = "/" + search_path;
+    // monitor main search box;
+
+    var onPopupClose = function (e) {
+      $('.popup').hide();
+      $('#local-search-input').val('');
+      $('.search-result-list').remove();
+      $('#no-result').remove();
+      $(".local-search-pop-overlay").remove();
+      $('body').css('overflow', '');
+    }
+
+    function proceedsearch() {
+      $("body")
+        .append('<div class="search-popup-overlay local-search-pop-overlay"></div>')
+        .css('overflow', 'hidden');
+      $('.search-popup-overlay').click(onPopupClose);
+      $('.popup').toggle();
+      var $localSearchInput = $('#local-search-input');
+      $localSearchInput.attr("autocapitalize", "none");
+      $localSearchInput.attr("autocorrect", "off");
+      $localSearchInput.focus();
+    }
+
+    // search function;
+    var searchFunc = function(path, search_id, content_id) {
+      'use strict';
+
+      // start loading animation
+      $("body")
+        .append('<div class="search-popup-overlay local-search-pop-overlay">' +
+          '<div id="search-loading-icon">' +
+          '<i class="fa fa-spinner fa-pulse fa-5x fa-fw"></i>' +
+          '</div>' +
+          '</div>')
+        .css('overflow', 'hidden');
+      $("#search-loading-icon").css('margin', '20% auto 0 auto').css('text-align', 'center');
+
+      $.ajax({
+        url: path,
+        dataType: isXml ? "xml" : "json",
+        async: true,
+        success: function(res) {
+          // get the contents from search data
+          isfetched = true;
+          $('.popup').detach().appendTo('.header-inner');
+          var datas = isXml ? $("entry", res).map(function() {
+            return {
+              title: $("title", this).text(),
+              content: $("content",this).text(),
+              url: $("url" , this).text()
+            };
+          }).get() : res;
+          var input = document.getElementById(search_id);
+          var resultContent = document.getElementById(content_id);
+          var inputEventFunction = function() {
+            var searchText = input.value.trim().toLowerCase();
+            var keywords = searchText.split(/[\s\-]+/);
+            if (keywords.length > 1) {
+              keywords.push(searchText);
+            }
+            var resultItems = [];
+            if (searchText.length > 0) {
+              // perform local searching
+              datas.forEach(function(data) {
+                var isMatch = false;
+                var hitCount = 0;
+                var searchTextCount = 0;
+                var title = data.title.trim();
+                var titleInLowerCase = title.toLowerCase();
+                var content = data.content.trim().replace(/<[^>]+>/g,"");
+                var contentInLowerCase = content.toLowerCase();
+                var articleUrl = decodeURIComponent(data.url);
+                var indexOfTitle = [];
+                var indexOfContent = [];
+                // only match articles with not empty titles
+                if(title != '') {
+                  keywords.forEach(function(keyword) {
+                    function getIndexByWord(word, text, caseSensitive) {
+                      var wordLen = word.length;
+                      if (wordLen === 0) {
+                        return [];
+                      }
+                      var startPosition = 0, position = [], index = [];
+                      if (!caseSensitive) {
+                        text = text.toLowerCase();
+                        word = word.toLowerCase();
+                      }
+                      while ((position = text.indexOf(word, startPosition)) > -1) {
+                        index.push({position: position, word: word});
+                        startPosition = position + wordLen;
+                      }
+                      return index;
+                    }
+
+                    indexOfTitle = indexOfTitle.concat(getIndexByWord(keyword, titleInLowerCase, false));
+                    indexOfContent = indexOfContent.concat(getIndexByWord(keyword, contentInLowerCase, false));
+                  });
+                  if (indexOfTitle.length > 0 || indexOfContent.length > 0) {
+                    isMatch = true;
+                    hitCount = indexOfTitle.length + indexOfContent.length;
+                  }
+                }
+
+                // show search results
+
+                if (isMatch) {
+                  // sort index by position of keyword
+
+                  [indexOfTitle, indexOfContent].forEach(function (index) {
+                    index.sort(function (itemLeft, itemRight) {
+                      if (itemRight.position !== itemLeft.position) {
+                        return itemRight.position - itemLeft.position;
+                      } else {
+                        return itemLeft.word.length - itemRight.word.length;
+                      }
+                    });
+                  });
+
+                  // merge hits into slices
+
+                  function mergeIntoSlice(text, start, end, index) {
+                    var item = index[index.length - 1];
+                    var position = item.position;
+                    var word = item.word;
+                    var hits = [];
+                    var searchTextCountInSlice = 0;
+                    while (position + word.length <= end && index.length != 0) {
+                      if (word === searchText) {
+                        searchTextCountInSlice++;
+                      }
+                      hits.push({position: position, length: word.length});
+                      var wordEnd = position + word.length;
+
+                      // move to next position of hit
+
+                      index.pop();
+                      while (index.length != 0) {
+                        item = index[index.length - 1];
+                        position = item.position;
+                        word = item.word;
+                        if (wordEnd > position) {
+                          index.pop();
+                        } else {
+                          break;
+                        }
+                      }
+                    }
+                    searchTextCount += searchTextCountInSlice;
+                    return {
+                      hits: hits,
+                      start: start,
+                      end: end,
+                      searchTextCount: searchTextCountInSlice
+                    };
+                  }
+
+                  var slicesOfTitle = [];
+                  if (indexOfTitle.length != 0) {
+                    slicesOfTitle.push(mergeIntoSlice(title, 0, title.length, indexOfTitle));
+                  }
+
+                  var slicesOfContent = [];
+                  while (indexOfContent.length != 0) {
+                    var item = indexOfContent[indexOfContent.length - 1];
+                    var position = item.position;
+                    var word = item.word;
+                    // cut out 100 characters
+                    var start = position - 20;
+                    var end = position + 80;
+                    if(start < 0){
+                      start = 0;
+                    }
+                    if (end < position + word.length) {
+                      end = position + word.length;
+                    }
+                    if(end > content.length){
+                      end = content.length;
+                    }
+                    slicesOfContent.push(mergeIntoSlice(content, start, end, indexOfContent));
+                  }
+
+                  // sort slices in content by search text's count and hits' count
+
+                  slicesOfContent.sort(function (sliceLeft, sliceRight) {
+                    if (sliceLeft.searchTextCount !== sliceRight.searchTextCount) {
+                      return sliceRight.searchTextCount - sliceLeft.searchTextCount;
+                    } else if (sliceLeft.hits.length !== sliceRight.hits.length) {
+                      return sliceRight.hits.length - sliceLeft.hits.length;
+                    } else {
+                      return sliceLeft.start - sliceRight.start;
+                    }
+                  });
+
+                  // select top N slices in content
+
+                  var upperBound = parseInt('1');
+                  if (upperBound >= 0) {
+                    slicesOfContent = slicesOfContent.slice(0, upperBound);
+                  }
+
+                  // highlight title and content
+
+                  function highlightKeyword(text, slice) {
+                    var result = '';
+                    var prevEnd = slice.start;
+                    slice.hits.forEach(function (hit) {
+                      result += text.substring(prevEnd, hit.position);
+                      var end = hit.position + hit.length;
+                      result += '<b class="search-keyword">' + text.substring(hit.position, end) + '</b>';
+                      prevEnd = end;
+                    });
+                    result += text.substring(prevEnd, slice.end);
+                    return result;
+                  }
+
+                  var resultItem = '';
+
+                  if (slicesOfTitle.length != 0) {
+                    resultItem += "<li><a href='" + articleUrl + "' class='search-result-title'>" + highlightKeyword(title, slicesOfTitle[0]) + "</a>";
+                  } else {
+                    resultItem += "<li><a href='" + articleUrl + "' class='search-result-title'>" + title + "</a>";
+                  }
+
+                  slicesOfContent.forEach(function (slice) {
+                    resultItem += "<a href='" + articleUrl + "'>" +
+                      "<p class=\"search-result\">" + highlightKeyword(content, slice) +
+                      "...</p>" + "</a>";
+                  });
+
+                  resultItem += "</li>";
+                  resultItems.push({
+                    item: resultItem,
+                    searchTextCount: searchTextCount,
+                    hitCount: hitCount,
+                    id: resultItems.length
+                  });
+                }
+              })
+            };
+            if (keywords.length === 1 && keywords[0] === "") {
+              resultContent.innerHTML = '<div id="no-result"><i class="fa fa-search fa-5x" /></div>'
+            } else if (resultItems.length === 0) {
+              resultContent.innerHTML = '<div id="no-result"><i class="fa fa-frown-o fa-5x" /></div>'
+            } else {
+              resultItems.sort(function (resultLeft, resultRight) {
+                if (resultLeft.searchTextCount !== resultRight.searchTextCount) {
+                  return resultRight.searchTextCount - resultLeft.searchTextCount;
+                } else if (resultLeft.hitCount !== resultRight.hitCount) {
+                  return resultRight.hitCount - resultLeft.hitCount;
+                } else {
+                  return resultRight.id - resultLeft.id;
+                }
+              });
+              var searchResultList = '<ul class=\"search-result-list\">';
+              resultItems.forEach(function (result) {
+                searchResultList += result.item;
+              })
+              searchResultList += "</ul>";
+              resultContent.innerHTML = searchResultList;
+            }
+          }
+
+          if ('auto' === 'auto') {
+            input.addEventListener('input', inputEventFunction);
+          } else {
+            $('.search-icon').click(inputEventFunction);
+            input.addEventListener('keypress', function (event) {
+              if (event.keyCode === 13) {
+                inputEventFunction();
+              }
+            });
+          }
+
+          // remove loading animation
+          $(".local-search-pop-overlay").remove();
+          $('body').css('overflow', '');
+
+          proceedsearch();
+        }
+      });
+    }
+
+    // handle and trigger popup window;
+    $('.popup-trigger').click(function(e) {
+      e.stopPropagation();
+      if (isfetched === false) {
+        searchFunc(path, 'local-search-input', 'local-search-result');
+      } else {
+        proceedsearch();
+      };
+    });
+
+    $('.popup-btn-close').click(onPopupClose);
+    $('.popup').click(function(e){
+      e.stopPropagation();
+    });
+    $(document).on('keyup', function (event) {
+      var shouldDismissSearchPopup = event.which === 27 &&
+        $('.search-popup').is(':visible');
+      if (shouldDismissSearchPopup) {
+        onPopupClose();
+      }
+    });
+  </script>
+
+
+
+
+
+  
+
+  
+
+  
+
+  
+  
+
+  
+  
+
+
+
+  
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@9/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default'
+    });
+  </script>
+  
+  
+
+  
+
+
+<!-- Nexora 风格代码块增强：顶栏 + 语言标签 + 复制按钮 -->
+<script type="text/javascript" src="/js/src/nexora-code.js"></script>
+<!-- Nexora 风格 TOC scroll-spy（IntersectionObserver，替代 Bootstrap scrollspy） -->
+<script type="text/javascript" src="/js/src/nexora-toc.js"></script>
+<script src="/live2dw/lib/L2Dwidget.min.js?094cbace49a39548bed64abff5988b05"></script><script>L2Dwidget.init({"pluginRootPath":"live2dw/","pluginJsPath":"lib/","pluginModelPath":"assets/","tagMode":false,"debug":false,"model":{"jsonPath":"https://cdn.jsdelivr.net/gh/evrstr/live2d-widget-models/live2d_evrstr/mashiro_shifuku/model.json"},"display":{"position":"left","width":200,"height":500},"mobile":{"show":true},"encrypt":{"enable":true},"log":false});</script></body>
+</html>
+
+<!-- 页面点击小红心 -->
+<script type="text/javascript" src="/js/src/love.js"></script>
