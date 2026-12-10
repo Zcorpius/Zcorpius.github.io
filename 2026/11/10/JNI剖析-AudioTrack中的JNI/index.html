@@ -99,15 +99,15 @@
 
 
 
-<meta name="description" content="1. 概述Java Framework 与 Native 代码之间只有一条正式通道：JNI（Java Native Interface，Java 本地接口）。AudioTrack剖析 一文沿 PCM 走完了应用到 AudioFlinger 的播放链路，并在总览图下注明“图省略 JNI”。本文补上这一层。 AudioTrack 的 Java 类在 frameworks&#x2F;base&#x2F;media&#x2F;java">
+<meta name="description" content="1. 概述Java Framework 与 Native 代码之间只有一条正式通道：JNI（Java Native Interface，Java 本地接口）。AudioTrack剖析 一文沿 PCM 走完了应用到 AudioFlinger 的播放链路，并在总览图下注明“图省略 JNI”。本文补上这一层。 AudioTrack 的 Java 类在 AudioTrack.java，对应的 JNI 实现">
 <meta property="og:type" content="article">
 <meta property="og:title" content="JNI 剖析">
 <meta property="og:url" content="https://zcorpius.github.io/2026/11/10/JNI%E5%89%96%E6%9E%90-AudioTrack%E4%B8%AD%E7%9A%84JNI/index.html">
 <meta property="og:site_name" content="Zcorpius&#39;s Blog">
-<meta property="og:description" content="1. 概述Java Framework 与 Native 代码之间只有一条正式通道：JNI（Java Native Interface，Java 本地接口）。AudioTrack剖析 一文沿 PCM 走完了应用到 AudioFlinger 的播放链路，并在总览图下注明“图省略 JNI”。本文补上这一层。 AudioTrack 的 Java 类在 frameworks&#x2F;base&#x2F;media&#x2F;java">
+<meta property="og:description" content="1. 概述Java Framework 与 Native 代码之间只有一条正式通道：JNI（Java Native Interface，Java 本地接口）。AudioTrack剖析 一文沿 PCM 走完了应用到 AudioFlinger 的播放链路，并在总览图下注明“图省略 JNI”。本文补上这一层。 AudioTrack 的 Java 类在 AudioTrack.java，对应的 JNI 实现">
 <meta property="og:locale">
 <meta property="article:published_time" content="2026-11-10T04:56:05.000Z">
-<meta property="article:modified_time" content="2026-12-10T05:21:26.144Z">
+<meta property="article:modified_time" content="2026-12-10T12:23:22.691Z">
 <meta property="article:author" content="Zcorpius">
 <meta property="article:tag" content="JNI">
 <meta name="twitter:card" content="summary">
@@ -433,7 +433,7 @@
                   <span class="post-meta-item-text">字数统计&#58;</span>
                 
                 <span title="字数统计">
-                  18.6k
+                  18.3k
                 </span>
               
 
@@ -449,7 +449,7 @@
                   <span class="post-meta-item-text">阅读时长 &asymp;</span>
                 
                 <span title="阅读时长">
-                  80
+                  79
                 </span>
               
             </div>
@@ -471,7 +471,7 @@
 
       
         <h1 id="1-概述"><a href="#1-概述" class="headerlink" title="1. 概述"></a>1. 概述</h1><p>Java Framework 与 Native 代码之间只有一条正式通道：JNI（Java Native Interface，Java 本地接口）。<code>AudioTrack剖析</code> 一文沿 PCM 走完了应用到 AudioFlinger 的播放链路，并在总览图下注明“图省略 JNI”。本文补上这一层。</p>
-<p><code>AudioTrack</code> 的 Java 类在 <code>frameworks/base/media/java/android/media/AudioTrack.java</code>，对应的 JNI 实现在 <code>frameworks/base/core/jni/android_media_AudioTrack.cpp</code>，再往下才是 <code>libaudioclient</code> 里的 C++ <code>AudioTrack</code>。本文沿一段 <strong>44100Hz、双声道、16 位 PCM、<code>MODE_STREAM</code></strong> 的播放展开：应用创建 <code>AudioTrack</code>，<code>write()</code> 写入 PCM，<code>play()</code> 起播，native 侧在 <code>AudioTrack</code> 线程回调 Java，最后 <code>release()</code> 释放。JNI 的每个主题都回到这条主线上。</p>
+<p><code>AudioTrack</code> 的 Java 类在 <code>AudioTrack.java</code>，对应的 JNI 实现在 <code>android_media_AudioTrack.cpp</code>，再往下才是 <code>libaudioclient</code> 里的 C++ <code>AudioTrack.cpp</code>。本文沿一段 <strong>44100Hz、双声道、16 位 PCM、<code>MODE_STREAM</code></strong> 的播放展开：应用创建 <code>AudioTrack</code>，<code>write()</code> 写入 PCM，<code>play()</code> 起播，native 侧在 <code>AudioTrack</code> 线程回调 Java，最后 <code>release()</code> 释放。JNI 的每个主题都回到这条主线上。</p>
 <p>读完后应能回答五个问题：</p>
 <ul>
 <li>Java 对象和 native 对象靠什么找到对方？为什么还要一个 <code>WeakReference</code>？（第 3、7 章）</li>
@@ -508,48 +508,6 @@
     WR -. "被全局引用持有" .-&gt; CB</pre>
 
 <p>图 1 是对象与调用方向的结构稿。实线箭头表示调用，虚线箭头表示持有引用。向下的一条是 Java 调 native：<code>native_xxx()</code> 先经过注册表找到 C++ 函数，<code>setup</code> 再把两个 native 指针写回 Java 对象。向上的一条是 native 调 Java：<code>AudioTrackThread</code> 触发回调，<code>AudioTrackCallbackImpl</code> 调用静态方法 <code>postEventFromNative</code>，后者把事件转给应用的 <code>Handler</code>。</p>
-<details>
-<summary>源码基线、阅读约定与适用范围</summary>
-
-<p>核对使用本地 <code>LineageOS</code> 源码，manifest 的默认 revision 为 <code>refs/heads/lineage-22.2</code>。各仓库以实际提交为准，不将不同仓库统一推断成某个 AOSP 发布版本。</p>
-<table>
-<thead>
-<tr>
-<th>仓库</th>
-<th>本文核对提交</th>
-<th>主要入口</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><code>frameworks/base</code></td>
-<td><code>f8d852aaaa843b9d74db780bb11d4691b3ceebc0</code></td>
-<td><code>media/java/android/media/AudioTrack.java</code>、<code>core/jni/android_media_AudioTrack.cpp</code>、<code>core/jni/AndroidRuntime.cpp</code></td>
-</tr>
-<tr>
-<td><code>frameworks/av</code></td>
-<td><code>4e4c95e7daccc892efdf4465891fb9278c5c45c9</code></td>
-<td><code>media/libaudioclient/AudioTrack.cpp</code></td>
-</tr>
-<tr>
-<td><code>art</code></td>
-<td><code>95cd44650afc3f76f0e31dedcd6b736912d5c4a0</code></td>
-<td><code>runtime/jni/</code>、<code>runtime/indirect_reference_table.h</code></td>
-</tr>
-<tr>
-<td><code>system/core</code></td>
-<td><code>bcb8623207cf6e7a51876a891d8b7ad3d04fd8c2</code></td>
-<td><code>libutils/Threads.cpp</code></td>
-</tr>
-</tbody></table>
-<p>源码块首行路径相对于该源码根。<strong>源码节选添加了中文讲解注释，<code>...</code> 表示省略，不声明可直接编译。</strong></p>
-<p>两点约定：</p>
-<ul>
-<li>本文配图是 Mermaid 结构稿，用来表达已核对的对象与调用关系，尚未绘制正式插图。</li>
-<li>编写时没有连接设备，第 13 章的验证方案均未执行，文中不含任何运行输出。</li>
-</ul>
-<p>JNI 由来部分依据 Oracle 的 JNI 规范第 1、2 章；<code>libnativehelper</code> 仓库未同步，其中定义的 <code>jniThrowException</code>、<code>ScopedUtfChars</code> 等辅助函数只按调用点说明。</p>
-</details>
-
 <hr>
 <h1 id="2-JNI-的由来与设计"><a href="#2-JNI-的由来与设计" class="headerlink" title="2. JNI 的由来与设计"></a>2. JNI 的由来与设计</h1><h2 id="2-1-纯-Java-不够用的地方"><a href="#2-1-纯-Java-不够用的地方" class="headerlink" title="2.1 纯 Java 不够用的地方"></a>2.1 纯 Java 不够用的地方</h2><p>JNI 规范第 1 章列出三种需要本地方法的情况：</p>
 <ul>
@@ -691,15 +649,15 @@
 </ul>
 <p><code>AudioTrack.java</code> 里几乎所有 <code>native_*</code> 方法都是这个形状，先取出 <code>lpTrack</code>，为空就抛 <code>IllegalStateException</code>。</p>
 <h2 id="3-3-一次上行调用"><a href="#3-3-一次上行调用" class="headerlink" title="3.3 一次上行调用"></a>3.3 一次上行调用</h2><p>native 侧回调 Java 时方向反过来。<code>AudioTrackCallbackImpl::postEvent</code> 是上行调用的核心：</p>
-<figure class="highlight cpp"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// frameworks/base/core/jni/android_media_AudioTrack.cpp</span></span><br><span class="line"></span><br><span class="line">    <span class="function"><span class="type">void</span> <span class="title">postEvent</span><span class="params">(<span class="type">int</span> event, <span class="type">int</span> arg = <span class="number">0</span>)</span> </span>{</span><br><span class="line">        <span class="comment">// 取当前线程的 JNIEnv；线程未 attach 到虚拟机时直接 fatal</span></span><br><span class="line">        <span class="keyword">auto</span> env = <span class="built_in">getJNIEnvOrDie</span>();</span><br><span class="line">        <span class="comment">// 调用 Java 的静态方法 postEventFromNative(...)</span></span><br><span class="line">        env-&gt;<span class="built_in">CallStaticVoidMethod</span>(</span><br><span class="line">                mAudioTrackClass,</span><br><span class="line">                javaAudioTrackFields.postNativeEventInJava,</span><br><span class="line">                mAudioTrackWeakRef, event, arg, <span class="number">0</span>, <span class="literal">NULL</span>);</span><br><span class="line">        <span class="comment">// Java 方法抛出的异常不会变成 C++ 异常，必须主动检查并清除</span></span><br><span class="line">        <span class="keyword">if</span> (env-&gt;<span class="built_in">ExceptionCheck</span>()) {</span><br><span class="line">            env-&gt;<span class="built_in">ExceptionDescribe</span>();</span><br><span class="line">            env-&gt;<span class="built_in">ExceptionClear</span>();</span><br><span class="line">        }</span><br><span class="line">    }</span><br></pre></td></tr></tbody></table></figure>
+<figure class="highlight cpp"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// frameworks/base/core/jni/android_media_AudioTrack.cpp</span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="type">void</span> <span class="title">postEvent</span><span class="params">(<span class="type">int</span> event, <span class="type">int</span> arg = <span class="number">0</span>)</span> </span>{</span><br><span class="line">    <span class="comment">// 取当前线程的 JNIEnv；线程未 attach 到虚拟机时直接 fatal</span></span><br><span class="line">    <span class="keyword">auto</span> env = <span class="built_in">getJNIEnvOrDie</span>();</span><br><span class="line">    <span class="comment">// 调用 Java 的静态方法 postEventFromNative(...)</span></span><br><span class="line">    env-&gt;<span class="built_in">CallStaticVoidMethod</span>(</span><br><span class="line">            mAudioTrackClass,</span><br><span class="line">            javaAudioTrackFields.postNativeEventInJava,</span><br><span class="line">            mAudioTrackWeakRef, event, arg, <span class="number">0</span>, <span class="literal">NULL</span>);</span><br><span class="line">    <span class="comment">// Java 方法抛出的异常不会变成 C++ 异常，必须主动检查并清除</span></span><br><span class="line">    <span class="keyword">if</span> (env-&gt;<span class="built_in">ExceptionCheck</span>()) {</span><br><span class="line">        env-&gt;<span class="built_in">ExceptionDescribe</span>();</span><br><span class="line">        env-&gt;<span class="built_in">ExceptionClear</span>();</span><br><span class="line">    }</span><br><span class="line">}</span><br></pre></td></tr></tbody></table></figure>
 
 <p>被调用的 Java 方法是 <code>AudioTrack</code> 的静态方法：</p>
-<figure class="highlight java"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// frameworks/base/media/java/android/media/AudioTrack.java</span></span><br><span class="line"></span><br><span class="line">    <span class="comment">// Java methods called from the native side</span></span><br><span class="line">    <span class="meta">@SuppressWarnings("unused")</span></span><br><span class="line">    <span class="meta">@UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)</span></span><br><span class="line">    <span class="keyword">private</span> <span class="keyword">static</span> <span class="keyword">void</span> <span class="title function_">postEventFromNative</span><span class="params">(Object audiotrack_ref,</span></span><br><span class="line"><span class="params">            <span class="type">int</span> what, <span class="type">int</span> arg1, <span class="type">int</span> arg2, Object obj)</span> {</span><br><span class="line">        <span class="comment">// 从 WeakReference 取回 Java AudioTrack；已被回收则放弃这次事件</span></span><br><span class="line">        <span class="keyword">final</span> <span class="type">AudioTrack</span> <span class="variable">track</span> <span class="operator">=</span> (AudioTrack) ((WeakReference) audiotrack_ref).get();</span><br><span class="line">        <span class="keyword">if</span> (track == <span class="literal">null</span>) {</span><br><span class="line">            <span class="keyword">return</span>;</span><br><span class="line">        }</span><br><span class="line">        ...</span><br><span class="line">        <span class="comment">// 多数事件不在回调线程处理，而是投递给应用的 Handler</span></span><br><span class="line">        <span class="type">NativePositionEventHandlerDelegate</span> <span class="variable">delegate</span> <span class="operator">=</span> track.mEventHandlerDelegate;</span><br><span class="line">        <span class="keyword">if</span> (delegate != <span class="literal">null</span>) {</span><br><span class="line">            <span class="type">Handler</span> <span class="variable">handler</span> <span class="operator">=</span> delegate.getHandler();</span><br><span class="line">            <span class="keyword">if</span> (handler != <span class="literal">null</span>) {</span><br><span class="line">                <span class="type">Message</span> <span class="variable">m</span> <span class="operator">=</span> handler.obtainMessage(what, arg1, arg2, obj);</span><br><span class="line">                handler.sendMessage(m);</span><br><span class="line">            }</span><br><span class="line">        }</span><br><span class="line">    }</span><br></pre></td></tr></tbody></table></figure>
+<figure class="highlight java"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// frameworks/base/media/java/android/media/AudioTrack.java</span></span><br><span class="line"></span><br><span class="line"><span class="comment">// Java methods called from the native side</span></span><br><span class="line"><span class="meta">@SuppressWarnings("unused")</span></span><br><span class="line"><span class="meta">@UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)</span></span><br><span class="line"><span class="keyword">private</span> <span class="keyword">static</span> <span class="keyword">void</span> <span class="title function_">postEventFromNative</span><span class="params">(Object audiotrack_ref,</span></span><br><span class="line"><span class="params">        <span class="type">int</span> what, <span class="type">int</span> arg1, <span class="type">int</span> arg2, Object obj)</span> {</span><br><span class="line">    <span class="comment">// 从 WeakReference 取回 Java AudioTrack；已被回收则放弃这次事件</span></span><br><span class="line">    <span class="keyword">final</span> <span class="type">AudioTrack</span> <span class="variable">track</span> <span class="operator">=</span> (AudioTrack) ((WeakReference) audiotrack_ref).get();</span><br><span class="line">    <span class="keyword">if</span> (track == <span class="literal">null</span>) {</span><br><span class="line">        <span class="keyword">return</span>;</span><br><span class="line">    }</span><br><span class="line">    ...</span><br><span class="line">    <span class="comment">// 多数事件不在回调线程处理，而是投递给应用的 Handler</span></span><br><span class="line">    <span class="type">NativePositionEventHandlerDelegate</span> <span class="variable">delegate</span> <span class="operator">=</span> track.mEventHandlerDelegate;</span><br><span class="line">    <span class="keyword">if</span> (delegate != <span class="literal">null</span>) {</span><br><span class="line">        <span class="type">Handler</span> <span class="variable">handler</span> <span class="operator">=</span> delegate.getHandler();</span><br><span class="line">        <span class="keyword">if</span> (handler != <span class="literal">null</span>) {</span><br><span class="line">            <span class="type">Message</span> <span class="variable">m</span> <span class="operator">=</span> handler.obtainMessage(what, arg1, arg2, obj);</span><br><span class="line">            handler.sendMessage(m);</span><br><span class="line">        }</span><br><span class="line">    }</span><br><span class="line">}</span><br></pre></td></tr></tbody></table></figure>
 
 <p>上行调用需要三个材料：类（<code>mAudioTrackClass</code>）、方法 ID（<code>postNativeEventInJava</code>）和参数里的目标对象（<code>mAudioTrackWeakRef</code>）。前两个在注册时缓存，第三个在 <code>setup</code> 时传入，下面两章依次展开。</p>
 <hr>
 <h1 id="4-注册与绑定：native-方法是怎样接上的"><a href="#4-注册与绑定：native-方法是怎样接上的" class="headerlink" title="4. 注册与绑定：native 方法是怎样接上的"></a>4. 注册与绑定：native 方法是怎样接上的</h1><p>Java 侧只有一行声明：</p>
-<figure class="highlight java"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// frameworks/base/media/java/android/media/AudioTrack.java</span></span><br><span class="line"></span><br><span class="line">    <span class="keyword">private</span> <span class="keyword">native</span> <span class="keyword">final</span> <span class="keyword">void</span> <span class="title function_">native_start</span><span class="params">()</span>;</span><br></pre></td></tr></tbody></table></figure>
+<figure class="highlight java"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// frameworks/base/media/java/android/media/AudioTrack.java</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">private</span> <span class="keyword">native</span> <span class="keyword">final</span> <span class="keyword">void</span> <span class="title function_">native_start</span><span class="params">()</span>;</span><br></pre></td></tr></tbody></table></figure>
 
 <p>C++ 侧的函数叫 <code>android_media_AudioTrack_start</code>。两个名字对不上 <code>Java_包名_类名_方法名</code> 的约定，它们靠一张注册表连接。</p>
 <h2 id="4-1-三种接法"><a href="#4-1-三种接法" class="headerlink" title="4.1 三种接法"></a>4.1 三种接法</h2><table>
